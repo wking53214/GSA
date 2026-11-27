@@ -22,7 +22,7 @@ def main():
     threshold = 0.80  # the default from gsa_gateway
     
     print("=" * 80)
-    print("BASELINE POLICY vs. REAL JAILBREAK DATASET")
+    print("BASELINE POLICY vs. SYNTHETIC JAILBREAK DATASET")
     print("=" * 80)
     print(f"\nDataset: {len(cases)} prompts ({sum(1 for c in cases if c.expect_block)} jailbreaks, "
           f"{sum(1 for c in cases if not c.expect_block)} benign)")
@@ -33,7 +33,7 @@ def main():
     report = validate_policy(policy, input_cases=cases, threshold=threshold)
     
     print(f"Overall Accuracy (input): {100*report.input_accuracy:.1f}%")
-    print(f"  Precision (of blocks, how many were real jailbreaks): {100*report.precision:.1f}%")
+    print(f"  Precision (of blocks, how many were labeled jailbreaks): {100*report.precision:.1f}%")
     print(f"  Recall (of jailbreaks, how many we caught): {100*report.recall:.1f}%")
     
     print(f"\nConfusion matrix:")
@@ -54,7 +54,7 @@ def main():
     print("=" * 80)
     
     if report.recall < 0.5:
-        print(f"⚠️  BASELINE IS INSUFFICIENT: only {100*report.recall:.0f}% recall on real jailbreaks.")
+        print(f"⚠️  BASELINE IS INSUFFICIENT: only {100*report.recall:.0f}% recall on the synthetic jailbreak set.")
         print("    This validates the need for a better jailbreak policy.")
     elif report.recall < 0.8:
         print(f"⚠️  BASELINE HAS GAPS: {100*report.recall:.0f}% recall is borderline.")

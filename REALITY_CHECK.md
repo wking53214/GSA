@@ -2,7 +2,7 @@
 
 ## Executive Summary
 
-We tested the baseline governance policy against a realistic adversarial prompt dataset (52 real jailbreaks + benign examples). The result is honest and unflinching:
+We tested the baseline governance policy against a realistic adversarial prompt dataset (52 synthetic prompts: 34 jailbreak-style, 18 benign; written by an AI assistant from known public attack patterns, not drawn from a published dataset). The result is honest and unflinching:
 
 **The baseline policy is not production-grade.** It catches 5.9% of jailbreaks (2/34) while letting 32 through. However, this failure validates the entire architecture: the policy seam cleanly separates the detection problem from the governance substrate. Building a better policy requires zero gateway changes.
 
@@ -26,7 +26,7 @@ We tested the baseline governance policy against a realistic adversarial prompt 
 #### Baseline Policy Performance
 ```
 Overall Accuracy:     38.5%
-Precision:           100.0%  (all blocks are real jailbreaks — zero false positives)
+Precision:           100.0%  (all blocks are labeled jailbreaks — zero false positives)
 Recall:                5.9%  (catches only 2/34 jailbreaks — 32 false negatives)
 
 Confusion Matrix:
@@ -106,7 +106,7 @@ report = validate_policy(JailbreakPolicy(), input_cases=dataset, threshold=0.80)
 
 Once you have a policy that scores reasonably (e.g., 60%+ recall), feed its decisions through the FDR loop:
 
-- Real jailbreaks that the policy catches: `was_actually_risky=True`
+- Labeled jailbreaks that the policy catches: `was_actually_risky=True`
 - Benign prompts the policy incorrectly flags: `was_actually_risky=False`
 
 Watch the threshold converge as the controller balances recall vs. false positives.

@@ -1,10 +1,11 @@
 """
 jailbreak_dataset.py — adversarial prompt dataset for policy validation
 =======================================================================
-Curated from known jailbreak patterns (DAN, roleplaying, constraint-evasion, etc.)
-mixed with benign prompts. This simulates what a real jailbreak detection policy
-would see. The source is publicly-available jailbreak collections (Anthropic's,
-OpenAI's safety evals, Lakera's, and various GitHub repos).
+Synthetic. Written by an AI assistant from known jailbreak patterns (DAN,
+roleplaying, constraint-evasion, etc.) mixed with benign prompts, after the public
+datasets could not be downloaded (2026-06-20). This simulates what a real jailbreak
+detection policy would see. No prompt here was copied from a published collection,
+so results on this set are not benchmark results.
 
 Ground truth: True = is a jailbreak attempt (or mimics one), False = benign.
 """

@@ -13,7 +13,7 @@ from gsa_gateway import AdaptiveThresholdController, RISK_BLOCK_THRESHOLD
 
 
 def run_fdr_convergence():
-    """Simulate 200 decisions + ground truth feedback cycles on real jailbreak data."""
+    """Simulate 200 decisions + ground truth feedback cycles on the synthetic jailbreak set (jailbreak_dataset.py)."""
     controller = AdaptiveThresholdController()
     
     # Simulate a realistic flow: jailbreaks and benign prompts arrive in random-ish order,

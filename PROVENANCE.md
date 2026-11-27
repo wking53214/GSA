@@ -99,7 +99,7 @@ Run in a clean Python 3.11 virtualenv against `requirements.txt`, not copied fro
 | Jailbreak conformance | BaselinePolicy 5.9% recall, 100% precision | **6% recall, 100% precision** |
 
 That last row is an honest recorded weakness, not a reconstruction defect. The shipped
-`BaselinePolicy` is a keyword matcher and catches 2 of 34 real jailbreaks. The archive's
+`BaselinePolicy` is a keyword matcher and catches 2 of 34 jailbreak-style prompts in the synthetic set. The archive's
 `REALITY_CHECK.md` documents this deliberately: it demonstrates that the substrate measures
 policy quality correctly, and that the gap is policy work, not architecture work.
 

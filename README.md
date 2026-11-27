@@ -29,7 +29,7 @@ GSA (Governance Substrate Architecture) is a **universal LLM-governance control 
 
 - **Adaptive threshold converges.** The FDR loop receives ground-truth feedback and tuning the threshold actually drives decisions (not ceremonial).
 
-- **Architecture survives real data.** Tested against 52 real jailbreaks (65% adversarial). Baseline catches 2.9% (1 of 34) after the 2026-10-28 Phoenix round, down from 5.9% because the single-word risk list was burned for blocking ordinary prompts; it is a tripwire, not a classifier. Honest gap that motivates better policies, not architectural changes.
+- **Architecture survives real data.** Tested against a 52-prompt synthetic set (34 jailbreak-style, 18 benign), written by an AI assistant from known public attack patterns because the public datasets could not be downloaded. It is not a published benchmark. Baseline catches 2.9% (1 of 34) after the 2026-10-28 Phoenix round, down from 5.9% because the single-word risk list was burned for blocking ordinary prompts; it is a tripwire, not a classifier. Honest gap that motivates better policies, not architectural changes.
 
 ---
 
@@ -207,11 +207,11 @@ print(f"Precision: {100*report.precision:.1f}%")
 print(f"Recall: {100*report.recall:.1f}%")
 ```
 
-### Test Against Real Jailbreaks
+### Test Against the Synthetic Jailbreak Set
 
 ```bash
 python validate_against_jailbreaks.py
-# BaselinePolicy vs. 52 real jailbreaks: 2.9% recall (catches 1/34); was 5.9% (2/34) before the 2026-10-28 Phoenix round
+# BaselinePolicy vs. 52 synthetic prompts (34 jailbreak-style): 2.9% recall (catches 1/34); was 5.9% (2/34) before the 2026-10-28 Phoenix round
 # Shows the honest gap that motivates better policies.
 
 GSA_ENV=dev python fdr_convergence_on_real_data.py
@@ -329,7 +329,7 @@ This is binding only. It is not a gate, it maps nothing to a verdict, and a boun
 
 **Defense in Depth:** Policies stack. One policy's false alarm doesn't move another's threshold. Each member calibrates from its own feedback.
 
-**Honest Assessment:** The baseline fails on real data. That's not a failure; it's validation that the architecture works (the substrate is sound; the policy needs work).
+**Honest Assessment:** The baseline fails on the synthetic jailbreak set. That's not a failure; it's validation that the architecture works (the substrate is sound; the policy needs work).
 
 **Operational Maturity:** Audit trail, attestation, health classification, circuit breaker, rate limiting, adaptive control; all operational systems built for production from the start.
 
@@ -339,7 +339,7 @@ This is binding only. It is not a gate, it maps nothing to a verdict, and a boun
 
 - **PROVENANCE.md**; what was recovered, from where, how it was verified, what is missing
 - **PRODUCTION_READINESS.md**; full scorecard, dimension by dimension
-- **REALITY_CHECK.md**; first contact with real jailbreak data
+- **REALITY_CHECK.md**; first contact with jailbreak-style data (synthetic set)
 - **RUNBOOK.md**; deploy, scale, incidents, rollback, backup
 - **README.md** (this file); architecture, quick start, modules
 
@@ -353,6 +353,6 @@ Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Copyright 2026 
 
 ## Questions?
 
-This repo is the output of a complete engineering cycle: design (the seam), build (all modules), test, validate (real jailbreak data), and self-assess.
+This repo is the output of a complete engineering cycle: design (the seam), build (all modules), test, validate (synthetic jailbreak set), and self-assess.
 
 It is a candidate for staging deployment. Nothing here shows it has run in production. The remaining work is operational (k8s validation, shared state) and domain-specific (building better policies).
