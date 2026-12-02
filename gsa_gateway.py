@@ -44,7 +44,9 @@ import logging
 import os
 import re
 import secrets
+import math
 import time
+import warnings
 from collections import deque
 from contextlib import asynccontextmanager
 from dataclasses import asdict, dataclass, field
@@ -719,6 +721,9 @@ class Gateway:
         self.threshold_controller = AdaptiveThresholdController()
         self.scanner = PolicyInputGate(self.policy, self.threshold_controller)
         self.substrate = SubstrateMonitor()
+        # Pressure the server measures about itself (0..1), set only through report_server_load. Every request ticks
+        # the shared substrate health with this value. No caller or tenant supplies it.
+        self._server_load = 0.0
         self.attestation = AttestationService(_load_secret())
         self.breaker = CircuitBreaker()
         self.rate_limiter = RateLimiter()
@@ -750,8 +755,24 @@ class Gateway:
     async def stop(self) -> None:
         await self.attestation.stop()
 
+    def report_server_load(self, load: float) -> None:
+        """Set the server's own measured pressure (0..1). This is the only input to the shared substrate health.
+
+        It is for the server's own monitor (for example the signing queue), never for a caller or a tenant: the
+        value moves one health number shared by every tenant, and below the floor every tenant is refused.
+        """
+        if isinstance(load, bool) or not isinstance(load, (int, float)) or not math.isfinite(load) \
+                or not 0.0 <= load <= 1.0:
+            raise ValueError("server load must be a finite number from 0.0 to 1.0")
+        self._server_load = float(load)
+
     async def process(self, request_text: str, tenant_id: Optional[str] = None,
-                      compute_load: float = 0.0) -> TraceBundle:
+                      compute_load: float | None = None) -> TraceBundle:
+        if compute_load is not None:
+            # Kept so old callers do not break, and ignored on every path: a caller-supplied load drove one health
+            # value shared by every tenant, so any caller could lock all tenants out. Use report_server_load.
+            warnings.warn("Gateway.process ignores compute_load; the server sets load with report_server_load",
+                          DeprecationWarning, stacklevel=2)
         risk = self.scanner.assess(request_text)
 
         if risk.blocked or not await self.substrate.viable():
@@ -787,7 +808,7 @@ class Gateway:
                 M_ATTEMPTS.observe(outcome.attempts)
             self._recent.append((outcome.status != 200, max(0, attempts - 1)))
 
-        await self.substrate.update(compute_load)
+        await self.substrate.update(self._server_load)
 
         # Operational signals -> URE regime engine. Content risk stays separate (bundle.risk).
         window = len(self._recent) or 1
@@ -1030,7 +1051,8 @@ async def metrics():
 @app.post("/api/v3/evaluate")
 async def evaluate(payload: EvaluationRequest, tenant_id: str = Depends(authed_tenant)):
     # The client's compute_load is accepted for compatibility and ignored: it drives one health value shared by every
-    # tenant, so trusting it let any caller lock all tenants out. In-process callers of Gateway.process may still pass it.
+    # tenant, so trusting it let any caller lock all tenants out. Gateway.process ignores it too; only the server's
+    # own measurement (report_server_load) moves that value.
     bundle = await gateway.process(payload.request_text, tenant_id=tenant_id)
     status_label = {403: "BLOCKED", 502: "UPSTREAM_ERROR", 503: "UPSTREAM_UNAVAILABLE"}.get(bundle.outcome.status, "OK")
     return {
@@ -1104,11 +1126,13 @@ async def _self_test() -> bool:
     ok &= rb.outcome.status == 403
 
     # 4) substrate health recovers after heavy load (no permanent lockout)
+    g.report_server_load(0.99)
     for _ in range(15):
-        await g.process("ping", compute_load=0.99)
+        await g.process("ping")
     low = await g.substrate.health()
+    g.report_server_load(0.0)
     for _ in range(15):
-        await g.process("ping", compute_load=0.0)
+        await g.process("ping")
     high = await g.substrate.health()
     print(f"[4] health recovers -> {'PASS' if (high>low and high>=HEALTH_FLOOR) else 'FAIL'} (low={low:.2f} -> high={high:.2f})")
     ok &= (high > low and high >= HEALTH_FLOOR)
