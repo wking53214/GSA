@@ -146,7 +146,9 @@ class TenantAuthenticator:
             raise AuthError("JWT verification required but no public key configured")
         if len(token) < 12:
             raise AuthError("invalid dev token")
-        return f"tenant_{hashlib.sha256(token.encode()).hexdigest()[:8].upper()}"
+        # 32 hex characters (128 bits): with only 8, a different token with the same tenant id could be found on a
+        # laptop, so one dev caller could act as another tenant.
+        return f"tenant_{hashlib.sha256(token.encode()).hexdigest()[:32].upper()}"
 
 
 if __name__ == "__main__":
