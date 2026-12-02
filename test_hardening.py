@@ -76,6 +76,15 @@ def test_dev_fallback_when_no_key():
     assert dev.mode == "dev-bearer"
 
 
+def test_dev_tenant_id_is_128_bits():
+    """The dev tenant id carries 32 hex characters of the token's hash, so a second token with the same id is out of reach."""
+    from auth import TenantAuthenticator
+    dev = TenantAuthenticator(public_key_pem=None, allow_dev_fallback=True)
+    tid = dev.authenticate("a-dev-token-1234")
+    assert len(tid) == len("tenant_") + 32
+    assert tid != dev.authenticate("a-dev-token-1235")
+
+
 # ---------------------------------------------------------------------------
 # Persistence: survive a restart
 # ---------------------------------------------------------------------------
