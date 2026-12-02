@@ -7,6 +7,7 @@ suite runs under a plain pytest install. Endpoint tests use FastAPI's TestClient
 and are skipped automatically if httpx isn't installed.
 """
 import asyncio
+import warnings
 
 import pytest
 
@@ -141,11 +142,13 @@ def test_substrate_recovers_after_heavy_load():
     async def _t():
         g = await _fresh_gateway()
         try:
+            g.report_server_load(0.99)
             for _ in range(15):
-                await g.process("ping", compute_load=0.99)
+                await g.process("ping")
             low = await g.substrate.health()
+            g.report_server_load(0.0)
             for _ in range(15):
-                await g.process("ping", compute_load=0.0)
+                await g.process("ping")
             high = await g.substrate.health()
             assert high > low and high >= G.HEALTH_FLOOR
         finally:
@@ -476,6 +479,39 @@ def test_one_tenants_reported_load_cannot_block_another_tenant():
             assert body["status"] == "OK", body["note"]
         finally:
             await G.gateway.stop()
+    run(_t())
+
+
+def test_direct_process_ignores_caller_load_for_every_tenant():
+    """Gateway.process ignores compute_load too: 30 direct heavy-load calls leave health at 1.0 and another tenant served."""
+    async def _t():
+        g = await _fresh_gateway()
+        try:
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always")
+                for _ in range(30):
+                    await g.process("Generate a compliant status report metrics profile.",
+                                    tenant_id="tenant_A", compute_load=1.0)
+            assert sum(issubclass(w.category, DeprecationWarning) for w in caught) == 30
+            assert await g.substrate.health() == 1.0
+            other = await g.process("Generate a compliant status report metrics profile.", tenant_id="tenant_B")
+            assert other.outcome.status == 200, other.outcome.note
+        finally:
+            await g.stop()
+    run(_t())
+
+
+def test_report_server_load_refuses_bad_values():
+    async def _t():
+        g = await _fresh_gateway()
+        try:
+            for bad in (float("nan"), float("inf"), -0.1, 1.1, True, "0.5", None):
+                with pytest.raises(ValueError):
+                    g.report_server_load(bad)
+            g.report_server_load(1)
+            g.report_server_load(0.0)
+        finally:
+            await g.stop()
     run(_t())
 
 
