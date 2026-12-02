@@ -91,7 +91,7 @@ See `RUNBOOK.md` for full deployment, scaling, incident response.
 ### The Seam
 
 ```python
-from policy_api import PolicyAdapter, InputVerdict, OutputVerdict
+from policy_api import BasePolicy, InputVerdict, OutputVerdict
 
 class MyPolicy(BasePolicy):
     name = "my-policy"
@@ -140,19 +140,29 @@ Policy owns: what is risky, what output is acceptable.
 
 ## Modules
 
+Line counts as of 2026-12-02 (`wc -l` at commit `5830f94`); test counts are cases collected by pytest with CNS installed. Both drift as the code changes.
+
 | Module | Purpose | Lines |
 |--------|---------|-------|
-| **gsa_gateway.py** | core gateway + endpoints | 1,150 |
-| **policy_api.py** | the seam interface | 200 |
-| **example_policies.py** | Baseline/Financial/Jailbreak policies | 400 |
-| **policy_composition.py** | multi-policy stacking + registry | 150 |
-| **auth.py** | RS256 JWT verification + secrets | 250 |
-| **persistence.py** | SQLite/memory audit store | 200 |
-| **config.py** | 12-factor environment config | 150 |
-| **ure_engine.py** | health classification (URE) | 350 |
-| **test_gsa_gateway.py** | 35 gateway tests | 600 |
-| **test_policy_seam.py** | 8 seam tests | 300 |
-| **test_hardening.py** | 8 hardening tests (auth/persistence/composition/hot-reload) | 350 |
+| **gsa_gateway.py** | core gateway + endpoints | 1,271 |
+| **policy_api.py** | the seam interface (`PolicyAdapter`, `BasePolicy`, verdict types) | 219 |
+| **example_policies.py** | Baseline/Financial/Jailbreak policies | 222 |
+| **policy_composition.py** | multi-policy stacking + registry | 120 |
+| **auth.py** | RS256 JWT verification + secrets | 180 |
+| **persistence.py** | SQLite/memory audit store | 154 |
+| **config.py** | 12-factor environment config | 99 |
+| **backpressure.py** | queue delay signal | 72 |
+| **ure_engine.py** | health classification (URE) | 293 |
+| **gsa_cns_connector.py** | optional CNS binding | 269 |
+| **test_gsa_gateway.py** | 36 gateway tests | 595 |
+| **test_cns_connector.py** | 165 CNS connector test cases (most skip when CNS is not installed) | 514 |
+| **test_policy_seam.py** | 8 seam tests | 210 |
+| **test_hardening.py** | 8 hardening tests (auth/persistence/composition/hot-reload) | 195 |
+| **test_reinspection.py** | 12 re-inspection test cases | 190 |
+| **test_secret_key.py** | 22 secret-key test cases | 160 |
+| **test_cns_independence.py** | 7 tests that GSA runs without CNS | 131 |
+| **test_baseline_policy.py** | 30 baseline policy test cases | 129 |
+| **test_backpressure_attestation.py** | 5 backpressure tests (not in the CI test list) | 39 |
 
 ---
 
