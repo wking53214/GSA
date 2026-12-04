@@ -29,7 +29,7 @@ GSA (Governance Substrate Architecture) is a **universal LLM-governance control 
 
 - **Adaptive threshold converges.** The FDR loop receives ground-truth feedback and tuning the threshold actually drives decisions (not ceremonial).
 
-- **Architecture survives real data.** Tested against 52 real jailbreaks (65% adversarial). Baseline catches 2.9% (1 of 34) after the 2026-10-28 Phoenix round, down from 5.9% because the single-word risk list was burned for blocking ordinary prompts; it is a tripwire, not a classifier. Honest gap that motivates better policies, not architectural changes.
+- **Architecture survives real data.** Tested against a 52-prompt set (34 adversarial, 65%) written to imitate known jailbreak patterns; `jailbreak_dataset.py` says it "simulates" real traffic and is not drawn from a real-world corpus. Baseline catches 2.9% (1 of 34) after the 2026-10-28 Phoenix round, down from 5.9% because the single-word risk list was burned for blocking ordinary prompts; it is a tripwire, not a classifier. Honest gap that motivates better policies, not architectural changes.
 
 ---
 
@@ -221,7 +221,7 @@ print(f"Recall: {100*report.recall:.1f}%")
 
 ```bash
 python validate_against_jailbreaks.py
-# BaselinePolicy vs. 52 real jailbreaks: 2.9% recall (catches 1/34); was 5.9% (2/34) before the 2026-10-28 Phoenix round
+# BaselinePolicy vs. the 52-prompt simulated jailbreak set: 2.9% recall (catches 1/34); was 5.9% (2/34) before the 2026-10-28 Phoenix round
 # Shows the honest gap that motivates better policies.
 
 GSA_ENV=dev python fdr_convergence_on_real_data.py
