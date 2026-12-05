@@ -23,7 +23,7 @@ GSA (Governance Substrate Architecture) is a **universal LLM-governance control 
 
 - **Policy seam isolates detection from governance.** A domain expert can author and validate a policy using only `policy_api.py`; no gateway, no async, no network.
 
-- **Core invariants hold for any policy.** Audit, attestation, health, rate limiting, circuit breaker are policy-agnostic. Tested with the Baseline, Financial and Jailbreak example policies; a test run, not a proof.
+- **Core invariants hold for any policy.** Audit, attestation, health, rate limiting, circuit breaker are policy-agnostic. Tested with the Baseline and Financial (`FinancialPIIPolicy`) example policies; there is no Jailbreak policy class yet (see Next steps); a test run, not a proof.
 
 - **Multi-policy composition works.** Stack policies as defense-in-depth; each member gets its own adaptive threshold so feedback on one never moves another's.
 
@@ -146,7 +146,7 @@ Line counts as of 2026-12-02 (`wc -l` at commit `5830f94`); test counts are case
 |--------|---------|-------|
 | **gsa_gateway.py** | core gateway + endpoints | 1,271 |
 | **policy_api.py** | the seam interface (`PolicyAdapter`, `BasePolicy`, verdict types) | 219 |
-| **example_policies.py** | Baseline/Financial/Jailbreak policies | 222 |
+| **example_policies.py** | Baseline, HouseStyle, FinancialPII, Permissive and StrictDeny policies (no Jailbreak policy) | 222 |
 | **policy_composition.py** | multi-policy stacking + registry | 120 |
 | **auth.py** | RS256 JWT verification + secrets | 180 |
 | **persistence.py** | SQLite/memory audit store | 154 |
