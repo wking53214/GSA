@@ -1,8 +1,10 @@
 # GSA Governance Operating Core (Enterprise)
 
+> **Status: a self-contained reference runtime, never deployed and not a production governance system. The layer table below describes this file's own code (for example the "Immutable Audit Ledger" is an in-memory dict and the "Human Approval Workflow" auto-approves). See "Status" further down.**
+
 **Version:** 5.0.0
 **Architecture Family:** GSA / Citadel / AEGIS Unified Governance Runtime
-**Classification:** Enterprise Deterministic Governance Control Plane
+**Classification:** Reference runtime and design demo (not a deployed enterprise control plane)
 
 ---
 
