@@ -10,7 +10,8 @@ and *"Governance State Architecture / Decalogue Stack"*, and the individual
 artifacts carry three different program names
 (`GovernanceSystemsArchitectureMasterKernel`,
 `GSA_Universal_Cryptographic_Interlock_Engine`,
-`DeterministicASTGraphExtractor`).
+`DeterministicASTGraphExtractor`). The live GSA repository's root README expands GSA as
+"Governance Substrate Architecture"; the expansions above are the archived conversation's own naming.
 
 - **`TRANSCRIPT.md`** — the complete conversation, verbatim.
 - **`PROVENANCE.md`** — full record: source, what each turn contains, which of

@@ -1,7 +1,7 @@
 # GSA; Universal LLM Governance Control Plane
 
-**Status:** staging candidate, not production-proven. Version 3.1.0 in the Docker tag. Last checked 2026-11-19 at commit `d85cb84`. This repo's history was rewritten after the 2026-11-15 review, which used commit `987670e` (its twin is `cc83208`). License: Apache-2.0.
-**Tests:** 123 passed, 1 skipped (EXECUTED 2026-11-15, `python3 -m pytest -q` in the repo root). Earlier text here said 51 tests.
+**Status:** staging candidate, not production-proven. Version 3.1.0 in the Docker tag. Last checked 2026-11-19 at commit `d85cb84`; test counts and the module table re-checked 2026-12-09 at `852c179`. This repo's history was rewritten after the 2026-11-15 review, which used commit `987670e` (its twin is `cc83208`). License: Apache-2.0.
+**Tests:** 131 passed, 1 skipped without CNS and 296 passed with CNS v4.4.0 (EXECUTED 2026-12-09 at `852c179`, `python3 -m pytest -q` in the repo root); it was 123 passed, 1 skipped on 2026-11-15. Earlier text here said 51 tests.
 **Load figures:** the 2,800 to 3,500 requests per second figure from earlier versions of this file was not re-measured (UNKNOWN today). `loadtest.py` is the script that produced it.
 
 > **This repository was reconstructed from archived development transcripts.**
@@ -10,6 +10,8 @@
 > counts, scorecard, and load numbers below are reproductions, not copied claims.
 > See [`PROVENANCE.md`](PROVENANCE.md) for exactly what came from where and what is missing.
 
+
+**Contents:** [What This Is](#what-this-is) | [Role Within ≡TACK](#role-within-tack) | [Quick Start](#quick-start) | [Architecture](#architecture) | [Modules](#modules) | [Production Readiness](#production-readiness) | [Testing](#testing) | [HTTP API and evidence](#http-api-and-evidence) | [Configuration](#configuration) | [Deployment](#deployment) | [CI/CD](#cicd) | [Optional CNS connection](#optional-cns-connection) | [Documentation](#documentation)
 
 ---
 
@@ -132,7 +134,7 @@ Policy owns: what is risky, what output is acceptable.
 2. **Block or Pass**; hard-blocks bypass threshold; graded blocks respect it
 3. **Generator**; if passed, run the LLM (with circuit-breaker protection)
 4. **Output → ResponsePipeline** (inspect_output): policy validates output; correct loop if needed. An output the policy still rejects after the retries is blocked (403, no response text), not released. A policy may set `shadow = True` to trial a rule: it never blocks, and each output it would have blocked is hashed into the ledger as a shadow decision
-5. **Audit**; hash-linked chain, deterministic attestation, persistent (SQLite; Postgres is not implemented)
+5. **Audit**; hash-linked chain, deterministic attestation, persistent (SQLite; Postgres is not implemented). The `/api/v3/replay` endpoint reads only the in-process trace map, so after a restart it answers 404 for a trace the SQLite store still holds (INSPECTED in `gsa_gateway.py`)
 6. **Health**; URE regime engine (6 regimes and an energy score named after Lyapunov; a heuristic with no stability proof, tuned so all six regimes are reachable)
 7. **Feedback**; ground-truth labels move the adaptive threshold (FDR control)
 
@@ -154,10 +156,10 @@ Line counts as of 2026-12-02 (`wc -l` at commit `5830f94`); test counts are case
 | **backpressure.py** | queue delay signal | 72 |
 | **ure_engine.py** | health classification (URE) | 293 |
 | **gsa_cns_connector.py** | optional CNS binding | 269 |
-| **test_gsa_gateway.py** | 36 gateway tests | 595 |
+| **test_gsa_gateway.py** | 38 gateway tests | 631 |
 | **test_cns_connector.py** | 165 CNS connector test cases (most skip when CNS is not installed) | 514 |
 | **test_policy_seam.py** | 8 seam tests | 210 |
-| **test_hardening.py** | 8 hardening tests (auth/persistence/composition/hot-reload) | 195 |
+| **test_hardening.py** | 9 hardening tests (auth/persistence/composition/hot-reload) | 204 |
 | **test_reinspection.py** | 12 re-inspection test cases | 190 |
 | **test_secret_key.py** | 22 secret-key test cases | 160 |
 | **test_cns_independence.py** | 7 tests that GSA runs without CNS | 131 |
@@ -195,9 +197,11 @@ See `PRODUCTION_READINESS.md` for the full scorecard and roadmap.
 
 ```bash
 python3 -m pytest -q
-# 123 passed, 1 skipped on 2026-11-15 (the skip is the CNS connector test; CNS was not installed)
+# 131 passed, 1 skipped on 2026-12-09 (the skip is the CNS connector test; CNS was not installed); 296 passed with CNS v4.4.0 installed
 # The older three-file command, `pytest -q test_gsa_gateway.py test_policy_seam.py test_hardening.py`, runs 51 of them.
 ```
+
+`requirements.txt` has no test tools. CI installs `pytest` and `ruff` beside it (`pip install -r requirements.txt` then `pip install pytest ruff`); the CNS job adds `pip install -r requirements-cns.txt`. Dependency versions are lower bounds (`>=`), not pins; only the optional CNS dependency is pinned (tag `v4.4.0`).
 
 ### Validate a Policy
 
@@ -230,6 +234,26 @@ GSA_ENV=dev python fdr_convergence_on_real_data.py
 ```
 
 See `REALITY_CHECK.md` for the full first-contact report.
+
+---
+
+## HTTP API and evidence
+
+Read from `gsa_gateway.py` on 2026-12-09. Routes marked "token" need a tenant bearer token and count against that tenant's rate limit (429 with `Retry-After` when exceeded). The three unmarked routes need no token in any profile.
+
+| Route | Auth | What it does |
+|---|---|---|
+| `GET /health` | none | Substrate health, circuit state and risk threshold. |
+| `GET /api/version` | none | Version, supported API majors and the request and rate limits. |
+| `GET /metrics` | none | Prometheus text (501 if `prometheus_client` is missing). |
+| `POST /api/v3/evaluate` | token | Body `{"request_text": str, "compute_load": 0..1}`. `compute_load` is accepted and ignored. Returns `trace_id`, `status` (`OK`, `BLOCKED`, `UPSTREAM_ERROR` or `UPSTREAM_UNAVAILABLE`), `response`, `risk`, `attestation` and `ledger_index`. |
+| `POST /api/v3/feedback` | token | Body `{"trace_id": str, "was_actually_risky": bool}`; moves the adaptive threshold. 404 for a trace of another tenant. |
+| `GET /api/v3/replay/{trace_id}` | token | The stored trace for that tenant, from process memory only (see flow step 5). |
+| `GET /api/v3/traces` | token | The tenant's traces, paged with `limit` and `offset`. |
+
+**What is hashed.** Each audit record hashes the request text, the risk score, the status, the response text and the policy name and version (and a shadow note when a shadow rule fired), joined with `|`, with SHA-256. That `payload_hash` goes into a chain block with the previous block's hash. The block's own timestamp is part of the block hash. The attestation is a separate signature: SHA-256 over the response text, entropy, risk score, signing time and a nonce, then an HMAC of that with the server's secret key. Only a holder of the key can check an attestation.
+
+**Checking the chain.** `gateway.ledger.verify_chain()` returns `True` when the chain starts at genesis, every block hashes to its stored hash and each block links to the one before. It cannot see a truncated tail: keep the head hash (`gateway.ledger.chain[-1]["hash"]`) somewhere else and pass it as `verify_chain(expected_head=...)`. A run in a throwaway copy (dev profile, mock generator) returned `True` for both forms. The chain is per process, as the limits above say.
 
 ---
 
@@ -352,6 +376,7 @@ This is binding only. It is not a gate, it maps nothing to a verdict, and a boun
 - **REALITY_CHECK.md**; first contact with real jailbreak data
 - **RUNBOOK.md**; deploy, scale, incidents, rollback, backup
 - **README.md** (this file); architecture, quick start, modules
+- **`archive/consolidated/README.md`**; what the merged archive holds, with a README of its own in `gsa-governance-core/` and `gsa-master-kernel/` (both describe archived material, not the live gateway)
 
 ---
 
