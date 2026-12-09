@@ -11,6 +11,8 @@
 > See [`PROVENANCE.md`](PROVENANCE.md) for exactly what came from where and what is missing.
 
 
+**Contents:** [What This Is](#what-this-is) | [Role Within ≡TACK](#role-within-tack) | [Quick Start](#quick-start) | [Architecture](#architecture) | [Modules](#modules) | [Production Readiness](#production-readiness) | [Testing](#testing) | [HTTP API and evidence](#http-api-and-evidence) | [Configuration](#configuration) | [Deployment](#deployment) | [CI/CD](#cicd) | [Optional CNS connection](#optional-cns-connection) | [Documentation](#documentation)
+
 ---
 
 ## What This Is
@@ -199,6 +201,8 @@ python3 -m pytest -q
 # The older three-file command, `pytest -q test_gsa_gateway.py test_policy_seam.py test_hardening.py`, runs 51 of them.
 ```
 
+`requirements.txt` has no test tools. CI installs `pytest` and `ruff` beside it (`pip install -r requirements.txt` then `pip install pytest ruff`); the CNS job adds `pip install -r requirements-cns.txt`. Dependency versions are lower bounds (`>=`), not pins; only the optional CNS dependency is pinned (tag `v4.4.0`).
+
 ### Validate a Policy
 
 ```python
@@ -230,6 +234,26 @@ GSA_ENV=dev python fdr_convergence_on_real_data.py
 ```
 
 See `REALITY_CHECK.md` for the full first-contact report.
+
+---
+
+## HTTP API and evidence
+
+Read from `gsa_gateway.py` on 2026-12-09. Routes marked "token" need a tenant bearer token and count against that tenant's rate limit (429 with `Retry-After` when exceeded). The three unmarked routes need no token in any profile.
+
+| Route | Auth | What it does |
+|---|---|---|
+| `GET /health` | none | Substrate health, circuit state and risk threshold. |
+| `GET /api/version` | none | Version, supported API majors and the request and rate limits. |
+| `GET /metrics` | none | Prometheus text (501 if `prometheus_client` is missing). |
+| `POST /api/v3/evaluate` | token | Body `{"request_text": str, "compute_load": 0..1}`. `compute_load` is accepted and ignored. Returns `trace_id`, `status` (`OK`, `BLOCKED`, `UPSTREAM_ERROR` or `UPSTREAM_UNAVAILABLE`), `response`, `risk`, `attestation` and `ledger_index`. |
+| `POST /api/v3/feedback` | token | Body `{"trace_id": str, "was_actually_risky": bool}`; moves the adaptive threshold. 404 for a trace of another tenant. |
+| `GET /api/v3/replay/{trace_id}` | token | The stored trace for that tenant, from process memory only (see flow step 5). |
+| `GET /api/v3/traces` | token | The tenant's traces, paged with `limit` and `offset`. |
+
+**What is hashed.** Each audit record hashes the request text, the risk score, the status, the response text and the policy name and version (and a shadow note when a shadow rule fired), joined with `|`, with SHA-256. That `payload_hash` goes into a chain block with the previous block's hash. The block's own timestamp is part of the block hash. The attestation is a separate signature: SHA-256 over the response text, entropy, risk score, signing time and a nonce, then an HMAC of that with the server's secret key. Only a holder of the key can check an attestation.
+
+**Checking the chain.** `gateway.ledger.verify_chain()` returns `True` when the chain starts at genesis, every block hashes to its stored hash and each block links to the one before. It cannot see a truncated tail: keep the head hash (`gateway.ledger.chain[-1]["hash"]`) somewhere else and pass it as `verify_chain(expected_head=...)`. A run in a throwaway copy (dev profile, mock generator) returned `True` for both forms. The chain is per process, as the limits above say.
 
 ---
 
@@ -352,6 +376,7 @@ This is binding only. It is not a gate, it maps nothing to a verdict, and a boun
 - **REALITY_CHECK.md**; first contact with real jailbreak data
 - **RUNBOOK.md**; deploy, scale, incidents, rollback, backup
 - **README.md** (this file); architecture, quick start, modules
+- **`archive/consolidated/README.md`**; what the merged archive holds, with a README of its own in `gsa-governance-core/` and `gsa-master-kernel/` (both describe archived material, not the live gateway)
 
 ---
 
