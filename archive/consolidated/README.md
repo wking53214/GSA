@@ -11,7 +11,7 @@ only after reviewing this document.
 
 | Repository | Files | Disposition |
 | --- | ---: | --- |
-| `GSA` (this repo) | 51 | **Canonical.** Has CI, Dockerfile, k8s manifests, tests. |
+| `GSA` (this repo) | 51 (at the merge; 56 outside `archive/` and 93 with it on 2026-12-09) | **Canonical.** Has CI, Dockerfile, k8s manifests, tests. |
 | `GSA-Master-Kernel` | 20 | Merged into `gsa-master-kernel/`. |
 | `GSA-GOVERNANCE-CORE` | 6 | Merged into `gsa-governance-core/`. Superseded, see below. |
 | `GSA-2` | 0 | **Empty. No commits at all.** Nothing to merge. |

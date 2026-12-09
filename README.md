@@ -1,7 +1,7 @@
 # GSA; Universal LLM Governance Control Plane
 
-**Status:** staging candidate, not production-proven. Version 3.1.0 in the Docker tag. Last checked 2026-11-19 at commit `d85cb84`. This repo's history was rewritten after the 2026-11-15 review, which used commit `987670e` (its twin is `cc83208`). License: Apache-2.0.
-**Tests:** 123 passed, 1 skipped (EXECUTED 2026-11-15, `python3 -m pytest -q` in the repo root). Earlier text here said 51 tests.
+**Status:** staging candidate, not production-proven. Version 3.1.0 in the Docker tag. Last checked 2026-11-19 at commit `d85cb84`; test counts and the module table re-checked 2026-12-09 at `852c179`. This repo's history was rewritten after the 2026-11-15 review, which used commit `987670e` (its twin is `cc83208`). License: Apache-2.0.
+**Tests:** 131 passed, 1 skipped without CNS and 296 passed with CNS v4.4.0 (EXECUTED 2026-12-09 at `852c179`, `python3 -m pytest -q` in the repo root); it was 123 passed, 1 skipped on 2026-11-15. Earlier text here said 51 tests.
 **Load figures:** the 2,800 to 3,500 requests per second figure from earlier versions of this file was not re-measured (UNKNOWN today). `loadtest.py` is the script that produced it.
 
 > **This repository was reconstructed from archived development transcripts.**
@@ -154,10 +154,10 @@ Line counts as of 2026-12-02 (`wc -l` at commit `5830f94`); test counts are case
 | **backpressure.py** | queue delay signal | 72 |
 | **ure_engine.py** | health classification (URE) | 293 |
 | **gsa_cns_connector.py** | optional CNS binding | 269 |
-| **test_gsa_gateway.py** | 36 gateway tests | 595 |
+| **test_gsa_gateway.py** | 38 gateway tests | 631 |
 | **test_cns_connector.py** | 165 CNS connector test cases (most skip when CNS is not installed) | 514 |
 | **test_policy_seam.py** | 8 seam tests | 210 |
-| **test_hardening.py** | 8 hardening tests (auth/persistence/composition/hot-reload) | 195 |
+| **test_hardening.py** | 9 hardening tests (auth/persistence/composition/hot-reload) | 204 |
 | **test_reinspection.py** | 12 re-inspection test cases | 190 |
 | **test_secret_key.py** | 22 secret-key test cases | 160 |
 | **test_cns_independence.py** | 7 tests that GSA runs without CNS | 131 |
@@ -195,7 +195,7 @@ See `PRODUCTION_READINESS.md` for the full scorecard and roadmap.
 
 ```bash
 python3 -m pytest -q
-# 123 passed, 1 skipped on 2026-11-15 (the skip is the CNS connector test; CNS was not installed)
+# 131 passed, 1 skipped on 2026-12-09 (the skip is the CNS connector test; CNS was not installed); 296 passed with CNS v4.4.0 installed
 # The older three-file command, `pytest -q test_gsa_gateway.py test_policy_seam.py test_hardening.py`, runs 51 of them.
 ```
 
