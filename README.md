@@ -132,7 +132,7 @@ Policy owns: what is risky, what output is acceptable.
 2. **Block or Pass**; hard-blocks bypass threshold; graded blocks respect it
 3. **Generator**; if passed, run the LLM (with circuit-breaker protection)
 4. **Output → ResponsePipeline** (inspect_output): policy validates output; correct loop if needed. An output the policy still rejects after the retries is blocked (403, no response text), not released. A policy may set `shadow = True` to trial a rule: it never blocks, and each output it would have blocked is hashed into the ledger as a shadow decision
-5. **Audit**; hash-linked chain, deterministic attestation, persistent (SQLite; Postgres is not implemented)
+5. **Audit**; hash-linked chain, deterministic attestation, persistent (SQLite; Postgres is not implemented). The `/api/v3/replay` endpoint reads only the in-process trace map, so after a restart it answers 404 for a trace the SQLite store still holds (INSPECTED in `gsa_gateway.py`)
 6. **Health**; URE regime engine (6 regimes and an energy score named after Lyapunov; a heuristic with no stability proof, tuned so all six regimes are reachable)
 7. **Feedback**; ground-truth labels move the adaptive threshold (FDR control)
 

@@ -4,7 +4,7 @@
 
 We tested the baseline governance policy against a realistic adversarial prompt dataset (52 prompts: 34 written to imitate known jailbreak patterns plus 18 benign examples; simulated, not a real-world corpus). The result is honest and unflinching:
 
-**The baseline policy is not production-grade.** It catches 5.9% of jailbreaks (2/34) while letting 32 through. However, this failure validates the entire architecture: the policy seam cleanly separates the detection problem from the governance substrate. Building a better policy requires zero gateway changes.
+**The baseline policy is not production-grade.** It caught 5.9% of jailbreaks (2/34) when first measured, letting 32 through; after the 2026-10-28 round described in the 2026-10-28 addendum below it catches 2.9% (1/34). However, this failure validates the entire architecture: the policy seam cleanly separates the detection problem from the governance substrate. Building a better policy requires zero gateway changes.
 
 ---
 
