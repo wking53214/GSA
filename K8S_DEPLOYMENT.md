@@ -147,7 +147,7 @@ kubectl port-forward -n gsa svc/gsa-gateway 8000:80
 curl http://localhost:8000/health
 
 # Should return:
-# {"status":"ok","circuit":"closed","health":"nominal","threshold":0.80,"regime":"nominal"}
+# HTTP 200 with "status":"ok" and the fields substrate_health, eco_stasis, circuit, risk_threshold
 ```
 
 ### Verify metrics are exported
@@ -155,11 +155,11 @@ curl http://localhost:8000/health
 ```bash
 curl http://localhost:8000/metrics | grep gsa_
 
-# Should list ~12 metrics:
-# gsa_circuit_state, gsa_health_composite_risk, gsa_observed_fdr, gsa_risk_threshold,
-# gsa_request_latency_ms, gsa_rate_limited_total, gsa_attestation_queue_depth,
-# gsa_blocks_by_reason_total, gsa_correction_attempts_total, gsa_substrate_health_regime,
-# gsa_request_rate_total, gsa_lyapunov_energy
+# Should list the 12 metrics registered in gsa_gateway.py (histograms appear as
+# _bucket, _sum and _count series):
+# gsa_requests_total, gsa_blocked_total, gsa_rate_limited_total, gsa_request_latency_ms,
+# gsa_correction_attempts, gsa_health_composite_risk, gsa_health_energy, gsa_substrate_health,
+# gsa_attestation_queue_depth, gsa_circuit_state, gsa_risk_threshold, gsa_observed_fdr
 ```
 
 ### Load test (optional)
@@ -167,14 +167,15 @@ curl http://localhost:8000/metrics | grep gsa_
 ```bash
 # Generate load against the gateway
 for i in {1..100}; do
-  curl -s http://localhost:8000/api/v1/assess \
+  curl -s http://localhost:8000/api/v3/evaluate \
     -H "Authorization: Bearer $JWT_TOKEN" \
-    -d '{"input":"test prompt"}' &
+    -H "Content-Type: application/json" \
+    -d '{"request_text":"test prompt"}' &
 done
 wait
 
 # Check metrics for request volume
-curl http://localhost:8000/metrics | grep gsa_request_rate_total
+curl http://localhost:8000/metrics | grep gsa_requests_total
 ```
 
 ## Step 6: Verify Prometheus scraping
