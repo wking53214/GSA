@@ -1,13 +1,13 @@
 # GSA; Universal LLM Governance Control Plane
 
 **Status:** staging candidate, not production-proven. Version 3.1.0 in the Docker tag. Last checked 2026-11-19 at commit `d85cb84`; test counts and the module table re-checked 2026-12-09 at `852c179`. This repo's history was rewritten after the 2026-11-15 review, which used commit `987670e` (its twin is `cc83208`). License: Apache-2.0.
-**Tests:** 131 passed, 1 skipped without CNS and 296 passed with CNS v4.4.0 (EXECUTED 2026-12-09 at `852c179`, `python3 -m pytest -q` in the repo root); it was 123 passed, 1 skipped on 2026-11-15. Earlier text here said 51 tests.
+**Tests:** 131 passed, 1 skipped without CNS and 296 passed with CNS v4.4.0 (EXECUTED 2026-12-09 at `852c179`, `python3 -m pytest -q` in the repo root); it was 123 passed, 1 skipped on 2026-11-15. Earlier text here said 51 tests. CI runs eight of the nine test files (not `test_backpressure_attestation.py`): run 48410417829 at `5302c0a` (2026-12-09) logged 126 passed, 1 skipped in the `test` job and 291 passed in the `cns` job.
 **Load figures:** the 2,800 to 3,500 requests per second figure from earlier versions of this file was not re-measured (UNKNOWN today). `loadtest.py` is the script that produced it.
 
 > **This repository was reconstructed from archived development transcripts.**
 > Every source file here was replayed from the recorded file-write operations of the
 > original build sessions, then re-run and re-tested in a clean environment. The test
-> counts, scorecard, and load numbers below are reproductions, not copied claims.
+> counts below were re-run (see Tests above); the scorecard and the load figure were not re-derived (see Production Readiness and Load figures).
 > See [`PROVENANCE.md`](PROVENANCE.md) for exactly what came from where and what is missing.
 
 
@@ -31,7 +31,7 @@ GSA (Governance Substrate Architecture) is a **universal LLM-governance control 
 
 - **Adaptive threshold converges.** The FDR loop receives ground-truth feedback and tuning the threshold actually drives decisions (not ceremonial).
 
-- **Architecture survives real data.** Tested against a 52-prompt set (34 adversarial, 65%) written to imitate known jailbreak patterns; `jailbreak_dataset.py` says it "simulates" real traffic and is not drawn from a real-world corpus. Baseline catches 2.9% (1 of 34) after the 2026-10-28 Phoenix round, down from 5.9% because the single-word risk list was burned for blocking ordinary prompts; it is a tripwire, not a classifier. Honest gap that motivates better policies, not architectural changes.
+- **Architecture tested on a simulated jailbreak set.** Tested against a 52-prompt set (34 adversarial, 65%) written to imitate known jailbreak patterns; `jailbreak_dataset.py` says it "simulates" real traffic and is not drawn from a real-world corpus. Baseline catches 2.9% (1 of 34) after the 2026-10-28 Phoenix round, down from 5.9% because the single-word risk list was burned for blocking ordinary prompts; it is a tripwire, not a classifier. Honest gap that motivates better policies, not architectural changes.
 
 ---
 
@@ -42,7 +42,7 @@ GSA (Governance Substrate Architecture) is a **universal LLM-governance control 
 - **What it contributes.** A runnable enforcement point and evidence (audit records) for requests that pass through it.
 - **What it does not own.** The detection logic itself (policies do), identity issuance (an external IdP issues the JWT), custody of the audit trail beyond one SQLite file per process, and anything outside this gateway's own traffic.
 - **Depends on.** `requirements.txt`. CNS is optional (`gsa_cns_connector.py`, binding only). `ure_engine.py` here is the health engine used by the gateway.
-- **Depended on by.** `GSA-815` and `sentinel_os` mention it. Whether either imports it: UNKNOWN (not inspected here).
+- **Depended on by.** None found (checked 2026-12-10 across the ≡TACK workspace clones): no repository imports `gsa_gateway` or `policy_api` or declares this repo as a dependency. `sentinel_os` has its own self-contained `sage_k/gsa_adapter.py` (standard library only), `URE/tests/test_gsa_compat.py` copies one call line from `gsa_gateway.py` as a fixture without importing it, and `GSA-815` mentions GSA in its docs.
 - **Verified versus declared.** Verified by tests on 2026-11-15: the gateway and policy seam behavior in the 123-test suite. Declared only: load capacity, k8s behavior, the scorecard, and the bug bounty plan below.
 
 ### Security and failure behavior
@@ -65,6 +65,8 @@ export GSA_SECRET_KEY=$(openssl rand -hex 32)
 docker compose up --build
 # Gateway on :8000, Prometheus on :9090
 ```
+
+Compose runs `GSA_ENV=staging` (`docker-compose.yml`), which refuses unsigned tokens. Unless `GSA_JWT_PUBLIC_KEY_PATH` names a JWT public key mounted into the container, every `/api/v3/*` call answers 401; `/health`, `/api/version` and `/metrics` still answer (EXECUTED 2026-12-10 with the same settings in-process, not in Docker).
 
 ### Local (from source)
 
@@ -221,7 +223,7 @@ print(f"Precision: {100*report.precision:.1f}%")
 print(f"Recall: {100*report.recall:.1f}%")
 ```
 
-### Test Against Real Jailbreaks
+### Test Against a Simulated Jailbreak Set
 
 ```bash
 python validate_against_jailbreaks.py
@@ -253,7 +255,7 @@ Read from `gsa_gateway.py` on 2026-12-09. Routes marked "token" need a tenant be
 
 **What is hashed.** Each audit record hashes the request text, the risk score, the status, the response text and the policy name and version (and a shadow note when a shadow rule fired), joined with `|`, with SHA-256. That `payload_hash` goes into a chain block with the previous block's hash. The block's own timestamp is part of the block hash. The attestation is a separate signature: SHA-256 over the response text, entropy, risk score, signing time and a nonce, then an HMAC of that with the server's secret key. Only a holder of the key can check an attestation.
 
-**Checking the chain.** `gateway.ledger.verify_chain()` returns `True` when the chain starts at genesis, every block hashes to its stored hash and each block links to the one before. It cannot see a truncated tail: keep the head hash (`gateway.ledger.chain[-1]["hash"]`) somewhere else and pass it as `verify_chain(expected_head=...)`. A run in a throwaway copy (dev profile, mock generator) returned `True` for both forms. The chain is per process, as the limits above say.
+**Checking the chain.** `gateway.ledger.verify_chain()` returns `True` when the chain starts at genesis, every block hashes to its stored hash and each block links to the one before. It cannot see a truncated tail: keep the head hash (`gateway.ledger.chain[-1]["hash"]`) somewhere else and pass it as `verify_chain(expected_head=...)`. A run in a throwaway copy (dev profile, mock generator) returned `True` for both forms. The chain is per process, as the limits above say. The chain hash has no key: anyone who can write the SQLite file can rewrite the chain and recompute every hash. A chain resumed from SQLite is loaded without being checked, and no HTTP route runs `verify_chain`.
 
 ---
 
@@ -341,6 +343,8 @@ This is binding only. It is not a gate, it maps nothing to a verdict, and a boun
 
 ### For the Bug Bounty
 
+A plan only: no code in this repository targets the program, Constitutional Classifiers or Claude.
+
 1. Apply to Anthropic's Model Safety Bug Bounty Program (HackerOne)
 2. Get access to test against Constitutional Classifiers
 3. Run your jailbreak policy in front of Claude
@@ -350,7 +354,6 @@ This is binding only. It is not a gate, it maps nothing to a verdict, and a boun
 
 - Multi-replica deployment with shared FDR/rate-limit state (Redis)
 - Policy registry (declarative YAML-based policy management)
-- Grafana dashboards + alerting templates
 - Regulatory compliance templates (SOC 2, GDPR, etc.)
 
 ---
@@ -363,9 +366,9 @@ This is binding only. It is not a gate, it maps nothing to a verdict, and a boun
 
 **Defense in Depth:** Policies stack. One policy's false alarm doesn't move another's threshold. Each member calibrates from its own feedback.
 
-**Honest Assessment:** The baseline fails on real data. That's not a failure; it's validation that the architecture works (the substrate is sound; the policy needs work).
+**Honest Assessment:** The baseline fails on the simulated jailbreak set. That's not a failure; it's validation that the architecture works (the substrate is sound; the policy needs work).
 
-**Operational Maturity:** Audit trail, attestation, health classification, circuit breaker, rate limiting, adaptive control; all operational systems built for production from the start.
+**Operational Maturity:** Audit trail, attestation, health classification, circuit breaker, rate limiting, adaptive control; all operational systems designed for production use from the start; nothing here shows any has run in production.
 
 ---
 
@@ -373,8 +376,10 @@ This is binding only. It is not a gate, it maps nothing to a verdict, and a boun
 
 - **PROVENANCE.md**; what was recovered, from where, how it was verified, what is missing
 - **PRODUCTION_READINESS.md**; full scorecard, dimension by dimension
-- **REALITY_CHECK.md**; first contact with real jailbreak data
+- **REALITY_CHECK.md**; first contact with the simulated jailbreak set
 - **RUNBOOK.md**; deploy, scale, incidents, rollback, backup
+- **K8S_DEPLOYMENT.md**; step-by-step k8s deployment (the manifests have not been applied to a live cluster)
+- **K8S_VALIDATION_REPORT.md**; static review of the k8s manifests, not a live validation
 - **README.md** (this file); architecture, quick start, modules
 - **`archive/consolidated/README.md`**; what the merged archive holds, with a README of its own in `gsa-governance-core/` and `gsa-master-kernel/` (both describe archived material, not the live gateway)
 
@@ -388,6 +393,6 @@ Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Copyright 2026 
 
 ## Questions?
 
-This repo is the output of a complete engineering cycle: design (the seam), build (all modules), test, validate (real jailbreak data), and self-assess.
+This repo is the output of a complete engineering cycle: design (the seam), build (all modules), test, validate (a simulated jailbreak set), and self-assess.
 
 It is a candidate for staging deployment. Nothing here shows it has run in production. The remaining work is operational (k8s validation, shared state) and domain-specific (building better policies).

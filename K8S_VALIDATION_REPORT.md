@@ -1,6 +1,6 @@
 # GSA Kubernetes Deployment Validation Report
 
-**Status:** Ready for deployment (all static validations passed)
+**Status:** Static review of the manifests only. They have not been applied to a live cluster (README "Kubernetes"), so nothing below is a live validation.
 
 ## Manifest Validation
 
@@ -37,7 +37,8 @@
 ✓ **Health Probes**
   - Liveness: /health, 10s delay, 30s period
   - Readiness: /health, 5s delay, 10s period
-  - Gateway exposes POST /health returning {status, circuit, health, threshold, regime}
+  - Gateway exposes GET /health returning {status, substrate_health, eco_stasis, circuit, risk_threshold}
+  - /health always answers 200 with "status": "ok", so these probes do not react to an open circuit or low health
 
 ## Storage Configuration
 
@@ -71,6 +72,7 @@
   - GSAHealthRegressive (threshold: 0.8 for 1m)
   - GSAFDRDrift (threshold: 0.10 for 2m)
   - GSARateLimitingActive (rate > 0 for 5m)
+  - `alerts.yml` (used by docker-compose) defines its own four rules with different durations, and names the rate-limit alert GSARateLimitingHot (rate > 5 for 5m)
 
 ✓ **Grafana Dashboard**
   - Panels: 16 (4 row headers + 12 metric panels)
@@ -139,7 +141,7 @@ kubectl logs -n gsa deployment/gsa-gateway
 # 2. Verify health
 kubectl port-forward -n gsa svc/gsa-gateway 8000:80
 curl http://localhost:8000/health
-# Expected: {"status":"ok","circuit":"closed","health":"nominal","threshold":0.80,"regime":"nominal"}
+# Expected: HTTP 200 with "status":"ok" and the fields substrate_health, eco_stasis, circuit, risk_threshold
 
 # 3. Verify metrics
 curl http://localhost:8000/metrics | grep gsa_
@@ -157,12 +159,13 @@ kubectl port-forward -n monitoring svc/grafana 3000:3000
 
 # 6. Load test
 for i in {1..100}; do
-  curl -s http://localhost:8000/api/v1/assess \
+  curl -s http://localhost:8000/api/v3/evaluate \
     -H "Authorization: Bearer $JWT" \
-    -d '{"input":"test"}' &
+    -H "Content-Type: application/json" \
+    -d '{"request_text":"test"}' &
 done
 wait
-curl http://localhost:8000/metrics | grep gsa_request_rate_total
+curl http://localhost:8000/metrics | grep gsa_requests_total
 ```
 
 ## Scorecard Impact
@@ -170,6 +173,6 @@ curl http://localhost:8000/metrics | grep gsa_request_rate_total
 ✓ **Manifests Validated** (+0.1) — When applied and verified against live cluster
 ✓ **Grafana Validated** (+0.05) — When dashboard displays all metrics with correct thresholds
 
-**Current Score:** 8.17/10 (manifests + dashboard unvalidated)
+**Current Score:** 8.17/10 (manifests + dashboard unvalidated; self-assigned, see README "Production Readiness")
 **Post-Validation Score:** 8.27/10 (manifests + dashboard validated)
 **Path to 8.5:** Implement shared cross-replica state backend (+0.2)

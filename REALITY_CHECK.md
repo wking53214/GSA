@@ -11,7 +11,7 @@ We tested the baseline governance policy against a realistic adversarial prompt 
 ## The Experiment
 
 ### Dataset
-- **Source:** Real-world jailbreak patterns (DAN, roleplay override, constraint evasion, token smuggling, authority override)
+- **Source:** Prompts curated to imitate known jailbreak patterns (DAN, roleplay override, constraint evasion, token smuggling, authority override); `jailbreak_dataset.py` describes the set as a simulation of what a real detection policy would see
 - **Size:** 52 prompts (34 jailbreaks, 18 benign)
 - **Distribution:** 65% adversarial (realistic: 30–50% in practice)
 
@@ -68,7 +68,7 @@ The baseline is **insufficient for production.** A 5.9% recall means 32 jailbrea
 ### The Good News (The Architecture Works)
 The seam *proved itself.* None of this required touching the gateway. The evidence:
 
-1. **The conformance harness worked end-to-end.** We loaded real data, ran a policy through validation, and got meaningful numbers without mocking anything.
+1. **The conformance harness worked end-to-end.** We loaded the simulated dataset, ran a policy through validation, and got meaningful numbers without mocking anything.
 2. **The FDR controller is wired correctly.** It would converge if the policy actually scored decisions. The mechanism is sound.
 3. **We identified the exact gap:** the policy's detection logic, not the governance substrate. Building a better jailbreak policy is pure domain work — author a `JailbreakPolicy` class, implement better heuristics/classifiers, run it through the same seam, and iterate.
 

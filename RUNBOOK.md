@@ -61,7 +61,7 @@ docker compose up --build
 - Inspect the regime via `/health` and recent traces (`GET /api/v3/traces`).
 - ATTACKED ⇒ a spike in blocked/high-risk traffic (often a real attack or a noisy
   tenant) — consider tightening the relevant policy or rate limits for that tenant.
-- STRESSED/CASCADING ⇒ latency/queue/failure pressure — scale out (section 5).
+- STRESSED/CASCADING ⇒ latency/queue/failure pressure — see section 5 (one replica only today).
 
 ### FDR drift (`gsa_observed_fdr > 0.10`)
 - The gate is over-blocking (too many false alarms). The adaptive controller will
@@ -76,10 +76,11 @@ docker compose up --build
 
 - The gateway is stateless **except** for per-instance adaptive state (circuit
   breaker, rate-limit buckets, FDR window, trajectory history) and the audit store.
-- Horizontal scale today: run N replicas behind a load balancer with **sticky-free**
-  routing for stateless request handling. The only persistent backend today is
-  SQLite, which is per-instance: a **shared audit store** (e.g. Postgres) so the
-  ledger/traces are unified across replicas is not implemented yet.
+- Run one replica. A second replica gets its own ledger and threshold, and a
+  tenant's effective rate limit doubles, so `k8s/deployment.yaml` pins
+  `replicas: 1`. The only persistent backend today is SQLite, which is
+  per-instance: a **shared audit store** (e.g. Postgres) so the ledger/traces are
+  unified across replicas is not implemented yet.
 - Known limitation: rate limiting and FDR state are per-instance. For exact global
   quotas/threshold-sharing across replicas, move those to a shared store (e.g. Redis)
   — tracked as a follow-up.
@@ -87,7 +88,8 @@ docker compose up --build
 ## 6. Policy operations
 
 - **Swap a policy** without redeploying core: call `Gateway.set_policy(...)` (hot
-  reload) or restart with a different registered policy.
+  reload) in a service that embeds `Gateway`. The bundled app (`gsa_gateway:app`)
+  always starts with `BaselinePolicy`; no setting selects another.
 - **Stack policies** (defense in depth): compose via `PolicyRegistry.compose(...)`;
   each member gets its own adaptive threshold.
 - **Validate a policy before shipping:** run `validate_policy(policy, cases)` (see

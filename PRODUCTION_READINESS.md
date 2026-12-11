@@ -5,6 +5,8 @@
 **Overall Score:** 7.31/10  
 **Verdict:** **STAGING / PRE-PRODUCTION (gated launch)**
 
+> **Historical (June 2026), not current.** The header score (7.31/10) and the running total below (8.17/10) disagree, and the README claims no score. Several items in the "NOT ready without" list now exist in this repo: SQLite audit persistence (`persistence.py`), RS256 JWT verification (`auth.py`), multi-policy composition and hot reload (`policy_composition.py`, `Gateway.set_policy`), and a Dockerfile, k8s manifests, `RUNBOOK.md` and `alerts.yml`. The 3,544 req/s load figures were not re-measured (README "Load figures").
+
 ---
 
 ## Executive Summary

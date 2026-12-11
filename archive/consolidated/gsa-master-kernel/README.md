@@ -13,7 +13,8 @@ artifacts carry three different program names
 `DeterministicASTGraphExtractor`). The live GSA repository's root README expands GSA as
 "Governance Substrate Architecture"; the expansions above are the archived conversation's own naming.
 
-- **`TRANSCRIPT.md`** — the complete conversation, verbatim.
+- **`TRANSCRIPT.md`** — the complete conversation, verbatim. Not included in this
+  repository; only its SHA-256 is recorded in `archive/consolidated/manifest.json`.
 - **`PROVENANCE.md`** — full record: source, what each turn contains, which of
   the 15 artifacts run (4 of 15 execute; the rest are single-line flattened
   raw pastes or entry-point-less fragments), what was stripped during
