@@ -164,8 +164,8 @@ DIMENSIONS = [
             "k8s manifests now shipped (k8s/) but not yet applied against a live cluster",
             "Grafana dashboard now shipped (grafana/) but not yet loaded into a live Grafana",
             "No Helm chart / Terraform; manifests are plain YAML",
-            "Manifests pin replicas=1 on purpose: audit store, rate limiter, circuit breaker "
-            "and FDR controller are all per-process state, so scaling out needs a shared backend first",
+            ("Manifests pin replicas=1 on purpose: audit store, rate limiter, circuit breaker "
+             "and FDR controller are all per-process state, so scaling out needs a shared backend first"),
             "Image build not yet validated in this environment (no Docker available here); CI builds it",
         ],
         "ready_for": "Container/compose/single-replica k8s production; multi-replica needs shared cross-replica state.",

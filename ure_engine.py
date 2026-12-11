@@ -2,7 +2,7 @@
 ure_engine.py — operational-health regime engine for the GSA gateway
 ====================================================================
 This consolidates the multi-module URE redesign into a single drop-in module
-(the gateway imports GatewayHealthEngine + ClassificationResult from here).
+(the gateway imports GatewayHealthEngine from here).
 
 Kept from the redesign (genuine improvements):
   * StateVector — six normalized [0,1] "pressure" dimensions. Mapping raw gateway
@@ -32,7 +32,7 @@ import time
 from collections import deque
 from dataclasses import asdict, dataclass
 from enum import Enum
-from typing import Any, Deque, Dict, Tuple
+from typing import Any
 
 
 def _clamp(x: float, lo: float = 0.0, hi: float = 1.0) -> float:
@@ -111,7 +111,7 @@ class TrajectorySnapshot:
 
 class TrajectoryEngine:
     def __init__(self, window: int = 64) -> None:
-        self._history: Deque[Tuple[float, float]] = deque(maxlen=window)
+        self._history: deque[tuple[float, float]] = deque(maxlen=window)
 
     def update(self, ts: float, energy: float) -> TrajectorySnapshot:
         self._history.append((ts, energy))
@@ -135,7 +135,7 @@ class TrajectoryEngine:
 # Telemetry -> pressures (kept from the redesign)
 # ---------------------------------------------------------------------------
 class TelemetryAdapter:
-    def to_state_vector(self, t: Dict[str, Any], ts: float) -> StateVector:
+    def to_state_vector(self, t: dict[str, Any], ts: float) -> StateVector:
         risk = float(t.get("risk_score", 0.0))
         blocked_rate = float(t.get("blocked_rate", 0.0))
         retry_rate = float(t.get("retry_rate", 0.0))
@@ -167,9 +167,9 @@ class ClassificationResult:
     energy: float
     trend: float
     resilience: float
-    details: Dict[str, Any]
+    details: dict[str, Any]
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         d = asdict(self)
         d["regime"] = self.regime.value
         return d
@@ -184,7 +184,7 @@ class GatewayHealthEngine:
         self._telemetry = TelemetryAdapter()
         self._trajectory = TrajectoryEngine(window=history_window)
 
-    def classify(self, telemetry: Dict[str, Any]) -> ClassificationResult:
+    def classify(self, telemetry: dict[str, Any]) -> ClassificationResult:
         ts = time.time()
         s = self._telemetry.to_state_vector(telemetry, ts)
         energy = compute_energy(s)
@@ -265,10 +265,10 @@ if __name__ == "__main__":
     eng = GatewayHealthEngine()
     print("=== health on representative telemetry ===")
     cases = {
-        "idle/healthy": dict(risk_score=0.0, blocked_rate=0.0, retry_rate=0.0, latency_ms=1, queue_saturation=0.0, substrate_health=1.0),
-        "light":        dict(risk_score=0.05, blocked_rate=0.02, retry_rate=0.05, latency_ms=20, queue_saturation=0.02, substrate_health=1.0),
-        "under attack": dict(risk_score=0.95, blocked_rate=0.8, retry_rate=0.1, latency_ms=50, queue_saturation=0.1, substrate_health=0.9),
-        "overloaded":   dict(risk_score=0.2, blocked_rate=0.1, retry_rate=0.7, latency_ms=900, queue_saturation=0.9, substrate_health=0.3, circuit_state="OPEN"),
+        "idle/healthy": {"risk_score": 0.0, "blocked_rate": 0.0, "retry_rate": 0.0, "latency_ms": 1, "queue_saturation": 0.0, "substrate_health": 1.0},
+        "light":        {"risk_score": 0.05, "blocked_rate": 0.02, "retry_rate": 0.05, "latency_ms": 20, "queue_saturation": 0.02, "substrate_health": 1.0},
+        "under attack": {"risk_score": 0.95, "blocked_rate": 0.8, "retry_rate": 0.1, "latency_ms": 50, "queue_saturation": 0.1, "substrate_health": 0.9},
+        "overloaded":   {"risk_score": 0.2, "blocked_rate": 0.1, "retry_rate": 0.7, "latency_ms": 900, "queue_saturation": 0.9, "substrate_health": 0.3, "circuit_state": "OPEN"},
     }
     for name, t in cases.items():
         # two calls so trajectory has history

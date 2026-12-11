@@ -47,9 +47,9 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import importlib
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from types import ModuleType
-from typing import Any, Callable
+from typing import Any
 
 __all__ = [
     "AUDIT_RECORD_SUBJECT",

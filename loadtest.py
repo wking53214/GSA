@@ -65,7 +65,7 @@ async def run_load(total: int, concurrency: int) -> None:
     def pct(p: float) -> float:
         if not latencies:
             return 0.0
-        k = min(len(latencies) - 1, int(round(p / 100.0 * (len(latencies) - 1))))
+        k = min(len(latencies) - 1, round(p / 100.0 * (len(latencies) - 1)))
         return latencies[k]
 
     breakdown: dict[int, int] = {}

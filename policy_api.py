@@ -25,8 +25,9 @@ additionally assert `hard_block=True` for absolute, non-negotiable rules (e.g.
 from __future__ import annotations
 
 from abc import ABC
+from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any, List, Mapping, Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 
 # ---------------------------------------------------------------------------
@@ -43,7 +44,7 @@ class InputVerdict:
     """
     score: float = 0.0
     hard_block: bool = False
-    reasons: List[str] = field(default_factory=list)
+    reasons: list[str] = field(default_factory=list)
 
     def __post_init__(self):
         if not (0.0 <= self.score <= 1.0):
@@ -59,7 +60,7 @@ class OutputVerdict:
     flags:      structured, non-blocking observations, persisted in the trace.
     """
     acceptable: bool = True
-    violations: List[str] = field(default_factory=list)
+    violations: list[str] = field(default_factory=list)
     flags: Mapping[str, Any] = field(default_factory=dict)
 
 
@@ -135,7 +136,7 @@ class ConformanceReport:
     fp: int = 0
     tn: int = 0
     fn: int = 0
-    mismatches: List[str] = field(default_factory=list)
+    mismatches: list[str] = field(default_factory=list)
 
     @property
     def input_accuracy(self) -> float:
@@ -171,8 +172,8 @@ def _would_block(verdict: InputVerdict, threshold: float) -> bool:
 
 
 def validate_policy(policy: PolicyAdapter,
-                    input_cases: List[InputCase] | None = None,
-                    output_cases: List[OutputCase] | None = None,
+                    input_cases: list[InputCase] | None = None,
+                    output_cases: list[OutputCase] | None = None,
                     threshold: float = 0.80,
                     context: PolicyContext | None = None) -> ConformanceReport:
     """Run a policy against labeled cases and report accuracy/precision/recall.

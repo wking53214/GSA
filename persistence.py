@@ -19,20 +19,20 @@ import json
 import sqlite3
 import threading
 from abc import ABC, abstractmethod
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 
 class AuditStore(ABC):
     @abstractmethod
-    def append_block(self, block: Dict[str, Any]) -> None: ...
+    def append_block(self, block: dict[str, Any]) -> None: ...
     @abstractmethod
-    def load_chain(self) -> List[Dict[str, Any]]: ...
+    def load_chain(self) -> list[dict[str, Any]]: ...
     @abstractmethod
-    def save_trace(self, trace_id: str, tenant_id: Optional[str], created_at: str, bundle: Dict[str, Any]) -> None: ...
+    def save_trace(self, trace_id: str, tenant_id: str | None, created_at: str, bundle: dict[str, Any]) -> None: ...
     @abstractmethod
-    def get_trace(self, trace_id: str) -> Optional[Dict[str, Any]]: ...
+    def get_trace(self, trace_id: str) -> dict[str, Any] | None: ...
     @abstractmethod
-    def list_traces(self, tenant_id: str, limit: int, offset: int) -> Tuple[int, List[Dict[str, Any]]]: ...
+    def list_traces(self, tenant_id: str, limit: int, offset: int) -> tuple[int, list[dict[str, Any]]]: ...
     def close(self) -> None:  # optional
         pass
 
@@ -40,14 +40,14 @@ class AuditStore(ABC):
 class MemoryAuditStore(AuditStore):
     """No durability — kept so 'memory' remains a first-class, explicit choice."""
     def __init__(self) -> None:
-        self._chain: List[Dict[str, Any]] = []
-        self._traces: Dict[str, Dict[str, Any]] = {}
-        self._order: List[str] = []
+        self._chain: list[dict[str, Any]] = []
+        self._traces: dict[str, dict[str, Any]] = {}
+        self._order: list[str] = []
 
-    def append_block(self, block: Dict[str, Any]) -> None:
+    def append_block(self, block: dict[str, Any]) -> None:
         self._chain.append(dict(block))
 
-    def load_chain(self) -> List[Dict[str, Any]]:
+    def load_chain(self) -> list[dict[str, Any]]:
         return [dict(b) for b in self._chain]
 
     def save_trace(self, trace_id, tenant_id, created_at, bundle) -> None:
@@ -79,14 +79,14 @@ class SqliteAuditStore(AuditStore):
         self._conn.execute("CREATE INDEX IF NOT EXISTS ix_traces_tenant ON traces(tenant_id, seq)")
         self._conn.commit()
 
-    def append_block(self, block: Dict[str, Any]) -> None:
+    def append_block(self, block: dict[str, Any]) -> None:
         with self._lock:
             self._conn.execute(
                 "INSERT OR IGNORE INTO audit_chain (idx,timestamp,record,previous_hash,hash) VALUES (?,?,?,?,?)",
                 (block["index"], block["timestamp"], block["record"], block["previous_hash"], block["hash"]))
             self._conn.commit()
 
-    def load_chain(self) -> List[Dict[str, Any]]:
+    def load_chain(self) -> list[dict[str, Any]]:
         with self._lock:
             rows = self._conn.execute(
                 "SELECT idx,timestamp,record,previous_hash,hash FROM audit_chain ORDER BY idx ASC").fetchall()
@@ -135,7 +135,8 @@ def make_store(backend: str, db_path: str = "gsa_audit.db") -> AuditStore:
 
 
 if __name__ == "__main__":
-    import os, tempfile
+    import os
+    import tempfile
     p = os.path.join(tempfile.gettempdir(), "gsa_persist_demo.db")
     if os.path.exists(p):
         os.remove(p)

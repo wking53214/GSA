@@ -203,7 +203,7 @@ python3 -m pytest -q
 # The older three-file command, `pytest -q test_gsa_gateway.py test_policy_seam.py test_hardening.py`, runs 51 of them.
 ```
 
-`requirements.txt` has no test tools. CI installs `pytest` and `ruff` beside it (`pip install -r requirements.txt` then `pip install pytest ruff`); the CNS job adds `pip install -r requirements-cns.txt`. Dependency versions are lower bounds (`>=`), not pins; only the optional CNS dependency is pinned (tag `v4.4.0`).
+`requirements.txt` has no test tools. CI installs `pytest` and `ruff` beside it (`pip install -r requirements.txt` then `pip install pytest ruff==0.17.7`); the CNS job adds `pip install -r requirements-cns.txt`. Dependency versions are lower bounds (`>=`), not pins; only the optional CNS dependency (tag `v4.4.0`) and the CI lint tool (`ruff==0.17.7`) are pinned.
 
 ### Validate a Policy
 
@@ -316,7 +316,7 @@ See `RUNBOOK.md` for full operational guide: deploy, scale, incident response, r
 ## CI/CD
 
 GitHub Actions pipeline included (`.github/workflows/ci.yml`):
-- Lint (ruff). The step ends in `|| true`, so a lint failure cannot fail the build (INSPECTED).
+- Lint (ruff 0.17.7, pinned). `ruff check .` fails the build on any finding. `ruff.toml` excludes the preserved `archive/` and lists per-file ignores for the existing test files (INSPECTED).
 - Unit tests (pytest). Eight of the nine test files are listed; `test_backpressure_attestation.py` is not (INSPECTED).
 - Self-test checks. `python gsa_gateway.py` computes a pass or fail result and discards it, so the step exits 0 either way unless it crashes (INSPECTED).
 - Docker image build

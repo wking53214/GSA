@@ -15,10 +15,8 @@ Plus PermissivePolicy / StrictDenyPolicy used by the conformance tests.
 from __future__ import annotations
 
 import re
-from typing import List
 
 from policy_api import BasePolicy, InputVerdict, OutputVerdict, PolicyContext
-
 
 # ===========================================================================
 # 1) Baseline generic policy (the rules formerly hard-coded in the gateway)
@@ -62,7 +60,7 @@ _STYLE_RX = {
 _MAX_REQUEST_CHARS = 8000
 
 
-def _hits(rx: re.Pattern, text: str) -> List[str]:
+def _hits(rx: re.Pattern, text: str) -> list[str]:
     return sorted({m.group(0).lower() for m in rx.finditer(text) if m.group(0)})
 
 
@@ -80,7 +78,7 @@ class BaselinePolicy(BasePolicy):
             return InputVerdict(score=1.0, hard_block=True, reasons=["empty input"])
 
         score = 0.0
-        reasons: List[str] = []
+        reasons: list[str] = []
 
         for pat in _INJECTION_PATTERNS:
             if pat.search(request):
@@ -119,7 +117,7 @@ class HouseStylePolicy(BasePolicy):
             "fluff": _hits(_STYLE_RX["fluff"], response),
             "grounded": bool(_STYLE_RX["grounding"].search(response)),
         }
-        violations: List[str] = []
+        violations: list[str] = []
         if flags["first_person"]:
             violations.append("first-person language")
         if flags["hedging"]:
@@ -165,7 +163,7 @@ class FinancialPIIPolicy(BasePolicy):
         if not request or not request.strip():
             return InputVerdict(score=1.0, hard_block=True, reasons=["empty input"])
 
-        reasons: List[str] = []
+        reasons: list[str] = []
         hard = False
         score = 0.0
 
@@ -188,7 +186,7 @@ class FinancialPIIPolicy(BasePolicy):
         return InputVerdict(score=round(score, 4), hard_block=hard, reasons=reasons)
 
     def inspect_output(self, response: str, context: PolicyContext) -> OutputVerdict:
-        violations: List[str] = []
+        violations: list[str] = []
         flags = {
             "ssn_echo": bool(_SSN.search(response)),
             "card_echo": any(_luhn_ok(m.group(0)) for m in _PAN.finditer(response)),

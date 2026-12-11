@@ -21,7 +21,6 @@ import hashlib
 import logging
 import os
 from abc import ABC, abstractmethod
-from typing import Optional
 
 import jwt  # PyJWT
 
@@ -45,7 +44,7 @@ _DEV_HMAC_KEY = b"dev-only-insecure-key-change-me"
 class SecretProvider(ABC):
     @abstractmethod
     def get_hmac_key(self) -> bytes: ...
-    def get_jwt_public_key(self) -> Optional[str]:
+    def get_jwt_public_key(self) -> str | None:
         return None
 
 
@@ -72,7 +71,7 @@ class EnvSecretProvider(SecretProvider):
         logger.warning("HMAC secret not set — using an insecure development key. Do not run this in production.")
         return _DEV_HMAC_KEY
 
-    def get_jwt_public_key(self) -> Optional[str]:
+    def get_jwt_public_key(self) -> str | None:
         if self._jwt_path and os.path.exists(self._jwt_path):
             with open(self._jwt_path, "r") as fh:
                 return fh.read()
@@ -93,7 +92,7 @@ class FileSecretProvider(SecretProvider):
             raise MissingSecretError(f"{self._hmac_path} is empty; an empty key signs nothing")
         return key
 
-    def get_jwt_public_key(self) -> Optional[str]:
+    def get_jwt_public_key(self) -> str | None:
         if self._jwt_path and os.path.exists(self._jwt_path):
             with open(self._jwt_path, "r") as fh:
                 return fh.read()
@@ -106,7 +105,7 @@ class FileSecretProvider(SecretProvider):
 class TenantAuthenticator:
     """Resolves a bearer token to a tenant id. RS256 JWT when a public key is
     present; a labelled dev fallback otherwise."""
-    def __init__(self, public_key_pem: Optional[str] = None, issuer: str = "",
+    def __init__(self, public_key_pem: str | None = None, issuer: str = "",
                  audience: str = "", tenant_claim: str = "tenant_id",
                  allow_dev_fallback: bool = True) -> None:
         self.public_key_pem = public_key_pem
@@ -153,8 +152,9 @@ class TenantAuthenticator:
 
 if __name__ == "__main__":
     import datetime
-    from cryptography.hazmat.primitives.asymmetric import rsa
+
     from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
 
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     priv_pem = key.private_bytes(serialization.Encoding.PEM,
@@ -165,7 +165,7 @@ if __name__ == "__main__":
 
     auth = TenantAuthenticator(public_key_pem=pub_pem, issuer="gsa-idp",
                                audience="gsa-gateway", tenant_claim="tenant_id")
-    now = datetime.datetime.now(datetime.timezone.utc)
+    now = datetime.datetime.now(datetime.UTC)
     good = jwt.encode({"tenant_id": "acme-corp", "iss": "gsa-idp", "aud": "gsa-gateway",
                        "exp": now + datetime.timedelta(minutes=5)}, priv_pem, algorithm="RS256")
     print("valid token -> tenant:", auth.authenticate(good))

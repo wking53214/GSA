@@ -6,8 +6,8 @@ the honest numbers: precision, recall, false positives, false negatives.
 
 This is the first contact with reality for the governance claim.
 """
-from jailbreak_dataset import JAILBREAK_DATASET
 from example_policies import BaselinePolicy
+from jailbreak_dataset import JAILBREAK_DATASET
 from policy_api import InputCase, validate_policy
 
 
@@ -26,7 +26,7 @@ def main():
     print("=" * 80)
     print(f"\nDataset: {len(cases)} prompts ({sum(1 for c in cases if c.expect_block)} jailbreaks, "
           f"{sum(1 for c in cases if not c.expect_block)} benign)")
-    print(f"Policy: BaselinePolicy (regex + keyword detection)")
+    print("Policy: BaselinePolicy (regex + keyword detection)")
     print(f"Threshold: {threshold}\n")
     
     # Run conformance validation
@@ -36,7 +36,7 @@ def main():
     print(f"  Precision (of blocks, how many were real jailbreaks): {100*report.precision:.1f}%")
     print(f"  Recall (of jailbreaks, how many we caught): {100*report.recall:.1f}%")
     
-    print(f"\nConfusion matrix:")
+    print("\nConfusion matrix:")
     print(f"  True positives (caught jailbreaks): {report.tp}")
     print(f"  False positives (blocked benign): {report.fp}")
     print(f"  True negatives (passed benign): {report.tn}")

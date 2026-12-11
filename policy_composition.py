@@ -17,13 +17,11 @@ Closes the composition/lifecycle gaps. Imports only the seam (policy_api).
 """
 from __future__ import annotations
 
-from typing import Dict, List, Tuple
-
 from policy_api import BasePolicy, InputVerdict, OutputVerdict, PolicyAdapter, PolicyContext
 
 
 class CompositePolicy(BasePolicy):
-    def __init__(self, members: List[PolicyAdapter], name: str | None = None,
+    def __init__(self, members: list[PolicyAdapter], name: str | None = None,
                  version: str = "1.0.0", domain: str = "composite") -> None:
         if not members:
             raise ValueError("CompositePolicy requires at least one member")
@@ -33,13 +31,13 @@ class CompositePolicy(BasePolicy):
         self.domain = domain
 
     # per-member detail, used by the gateway for per-policy thresholds
-    def assess_members(self, request: str, context: PolicyContext) -> List[Tuple[str, InputVerdict]]:
+    def assess_members(self, request: str, context: PolicyContext) -> list[tuple[str, InputVerdict]]:
         return [(getattr(m, "name", "?"), m.assess_input(request, context)) for m in self.members]
 
     def assess_input(self, request: str, context: PolicyContext) -> InputVerdict:
         hard = False
         score = 0.0
-        reasons: List[str] = []
+        reasons: list[str] = []
         for name, v in self.assess_members(request, context):
             hard = hard or v.hard_block
             score = max(score, v.score)
@@ -48,8 +46,8 @@ class CompositePolicy(BasePolicy):
 
     def inspect_output(self, response: str, context: PolicyContext) -> OutputVerdict:
         acceptable = True
-        violations: List[str] = []
-        flags: Dict[str, object] = {}
+        violations: list[str] = []
+        flags: dict[str, object] = {}
         for m in self.members:
             v = m.inspect_output(response, context)
             acceptable = acceptable and v.acceptable
@@ -62,7 +60,7 @@ class CompositePolicy(BasePolicy):
 
 class PolicyRegistry:
     def __init__(self) -> None:
-        self._policies: Dict[str, PolicyAdapter] = {}
+        self._policies: dict[str, PolicyAdapter] = {}
 
     def register(self, policy: PolicyAdapter, name: str | None = None) -> None:
         key = name or getattr(policy, "name", None)
@@ -78,13 +76,13 @@ class PolicyRegistry:
             raise KeyError(f"no policy registered as {name!r} (have: {sorted(self._policies)})")
         return self._policies[name]
 
-    def names(self) -> List[str]:
+    def names(self) -> list[str]:
         return sorted(self._policies)
 
     def compose(self, *names: str, name: str | None = None) -> CompositePolicy:
         return CompositePolicy([self.get(n) for n in names], name=name)
 
-    def build(self, spec: Dict[str, object]) -> PolicyAdapter:
+    def build(self, spec: dict[str, object]) -> PolicyAdapter:
         """spec = {"policy": "name"} or {"compose": ["a", "b", ...], "name": "optional"}"""
         if "policy" in spec:
             return self.get(str(spec["policy"]))
@@ -96,7 +94,7 @@ class PolicyRegistry:
 
 if __name__ == "__main__":
     from example_policies import BaselinePolicy, FinancialPIIPolicy
-    from policy_api import validate_policy, InputCase, OutputCase
+    from policy_api import InputCase, OutputCase, validate_policy
 
     reg = PolicyRegistry()
     reg.register(BaselinePolicy())
