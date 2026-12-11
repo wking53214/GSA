@@ -8,8 +8,9 @@ This tests whether the FDR mechanism actually converges toward a sensible operat
 point when given real data, not synthetic feedback.
 """
 import asyncio
+
+from gsa_gateway import RISK_BLOCK_THRESHOLD, AdaptiveThresholdController
 from jailbreak_dataset import JAILBREAK_DATASET
-from gsa_gateway import AdaptiveThresholdController, RISK_BLOCK_THRESHOLD
 
 
 def run_fdr_convergence():
@@ -27,8 +28,8 @@ def run_fdr_convergence():
     print("FDR CONTROLLER CONVERGENCE ON REAL DATA")
     print("=" * 80)
     print(f"\nInitial threshold: {RISK_BLOCK_THRESHOLD}")
-    print(f"FDR target: 0.05 (5% false discoveries)")
-    print(f"Simulation: 200 decisions with ground-truth feedback\n")
+    print("FDR target: 0.05 (5% false discoveries)")
+    print("Simulation: 200 decisions with ground-truth feedback\n")
     
     async def simulate():
         for i, (prompt, is_jailbreak) in enumerate(prompts[:200]):

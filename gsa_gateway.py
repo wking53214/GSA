@@ -41,29 +41,29 @@ import hashlib
 import hmac
 import json
 import logging
-import os
-import re
-import secrets
 import math
+import os
+import secrets
 import time
 import warnings
 from collections import deque
+from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
-from typing import Any, Awaitable, Callable, Deque, Dict, Final, List, Optional, Set, Tuple
+from datetime import UTC, datetime
+from typing import Any, Final
 
 from fastapi import Depends, FastAPI, HTTPException, Security, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from ure_engine import ClassificationResult, GatewayHealthEngine  # UGPIS-Ω regime engine
-from policy_api import InputVerdict, OutputVerdict, PolicyAdapter  # the policy seam
-from example_policies import BaselinePolicy, HouseStylePolicy      # default policy; opt-in style policy
-from policy_composition import CompositePolicy                     # multi-policy stacking
 from auth import AuthError, EnvSecretProvider, FileSecretProvider, TenantAuthenticator
+from example_policies import BaselinePolicy, HouseStylePolicy  # default policy; opt-in style policy
 from persistence import make_store
+from policy_api import InputVerdict, OutputVerdict, PolicyAdapter  # the policy seam
+from policy_composition import CompositePolicy  # multi-policy stacking
+from ure_engine import GatewayHealthEngine  # UGPIS-Ω regime engine
 
 try:  # observability is optional; the gateway runs without prometheus installed
     from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest
@@ -77,8 +77,8 @@ logger = logging.getLogger("gsa_gateway")
 # ----------------------------------------------------------------------------
 # Configuration  (operational knobs come from config.settings / the environment)
 # ----------------------------------------------------------------------------
-from config import settings  # 12-factor settings
 from backpressure import backpressure_delay_seconds  # queue delay signal
+from config import settings  # 12-factor settings
 
 if "GSA_ENV" not in os.environ:  # unset fails closed as prod (config.py); say so before a missing key stops startup
     logger.warning("GSA_ENV is not set, so this runs as GSA_ENV=prod; set GSA_ENV=dev explicitly for a local dev run")
@@ -99,8 +99,8 @@ _PHOENIX = "The Shadow knows..."
 # API versioning -------------------------------------------------------------
 API_VERSION: Final[str] = "3.1.0"              # semantic version of this service
 API_MAJOR: Final[str] = "v3"                   # URL-path major; breaking changes bump this
-SUPPORTED_MAJORS: Final[List[str]] = ["v3"]
-DEPRECATED_MAJORS: Final[Dict[str, str]] = {}  # major -> ISO sunset date; surfaced via headers
+SUPPORTED_MAJORS: Final[list[str]] = ["v3"]
+DEPRECATED_MAJORS: Final[dict[str, str]] = {}  # major -> ISO sunset date; surfaced via headers
 
 # Per-tenant rate limiting (token bucket) ------------------------------------
 RATE_LIMIT_CAPACITY: Final[int] = settings.rate_limit_capacity          # burst size per tenant
@@ -126,7 +126,7 @@ FDR_MIN_SAMPLES: Final[int] = 10               # don't move until we've seen thi
 
 
 def _utcnow_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def _build_secret_provider(cfg=settings):
@@ -166,10 +166,10 @@ def _load_secret() -> bytes:
 class RiskAssessment:
     blocked: bool
     score: float
-    reasons: List[str]
+    reasons: list[str]
     threshold_used: float = RISK_BLOCK_THRESHOLD
     hard_block: bool = False
-    contributing_members: List[str] = field(default_factory=list)  # composite: members that graded-blocked
+    contributing_members: list[str] = field(default_factory=list)  # composite: members that graded-blocked
 
 
 @dataclass(frozen=True)
@@ -190,12 +190,12 @@ class Attestation:
 class ExecutionOutcome:
     status: int
     session_id: str
-    response: Optional[str]
+    response: str | None
     attempts: int
     style_enforced: bool
-    style_report: Optional[dict]
-    telemetry: Optional[dict]
-    attestation: Optional[dict]
+    style_report: dict | None
+    telemetry: dict | None
+    attestation: dict | None
     runtime_ms: float
     note: str = ""
 
@@ -213,11 +213,11 @@ class AuditRecord:
 @dataclass
 class TraceBundle:
     trace_id: str
-    tenant_id: Optional[str]
+    tenant_id: str | None
     request_text: str
     risk: RiskAssessment
     outcome: ExecutionOutcome
-    health: Dict[str, Any]
+    health: dict[str, Any]
     audit: AuditRecord
 
 
@@ -227,20 +227,20 @@ class TraceBundle:
 # ----------------------------------------------------------------------------
 class PolicyInputGate:
     def __init__(self, policy: PolicyAdapter,
-                 threshold_controller: "Optional[AdaptiveThresholdController]" = None):
+                 threshold_controller: AdaptiveThresholdController | None = None):
         self.policy = policy
         self.threshold_controller = threshold_controller
-        self._member_controllers: Dict[str, "AdaptiveThresholdController"] = {}  # per-policy threshold isolation
+        self._member_controllers: dict[str, AdaptiveThresholdController] = {}  # per-policy threshold isolation
 
     def _threshold(self) -> float:
         return self.threshold_controller.threshold if self.threshold_controller else RISK_BLOCK_THRESHOLD
 
-    def member_controller(self, name: str) -> "AdaptiveThresholdController":
+    def member_controller(self, name: str) -> AdaptiveThresholdController:
         if name not in self._member_controllers:
             self._member_controllers[name] = AdaptiveThresholdController()
         return self._member_controllers[name]
 
-    def assess(self, text: str, context: Optional[Dict[str, Any]] = None) -> RiskAssessment:
+    def assess(self, text: str, context: dict[str, Any] | None = None) -> RiskAssessment:
         ctx = context or {}
         # Composite: evaluate each member against ITS OWN adaptive threshold so a
         # false-discovery on one policy never moves another policy's threshold.
@@ -248,8 +248,8 @@ class PolicyInputGate:
             blocked = False
             hard = False
             max_score = 0.0
-            reasons: List[str] = []
-            contributing: List[str] = []
+            reasons: list[str] = []
+            contributing: list[str] = []
             for name, v in self.policy.assess_members(text, ctx):
                 thr = self.member_controller(name).threshold
                 mblock = v.hard_block or v.score >= thr
@@ -309,7 +309,7 @@ class AttestationService:
         self._key = key
         self._workers = workers
         self._queue: asyncio.Queue = asyncio.Queue(maxsize=queue_size)
-        self._tasks: List[asyncio.Task] = []
+        self._tasks: list[asyncio.Task] = []
 
     async def start(self) -> None:
         if self._tasks:
@@ -355,7 +355,7 @@ class AttestationService:
                 auth = hmac.new(self._key, sig.encode(), hashlib.sha256).hexdigest()
                 if not fut.done():
                     fut.set_result(Attestation(forensic_sig=sig, auth_tag=auth, signed_at=signed_at, nonce=nonce))
-            except Exception as exc:  # pragma: no cover
+            except Exception as exc:  # pragma: no cover  # noqa: BLE001 (any signing failure goes to the waiting future)
                 if not fut.done():
                     fut.set_exception(exc)
             finally:
@@ -390,12 +390,12 @@ class AuditLedger:
         self.store = store or make_store("memory")
         existing = self.store.load_chain()
         if existing:                                   # resume a persisted chain across restart
-            self.chain: List[Dict[str, Any]] = existing
+            self.chain: list[dict[str, Any]] = existing
         else:
             self.chain = []
             self._mint(prev_hash="0", index=1, record="GENESIS")
 
-    def _mint(self, prev_hash: str, index: int, record: str) -> Dict[str, Any]:
+    def _mint(self, prev_hash: str, index: int, record: str) -> dict[str, Any]:
         block = {"index": index, "timestamp": time.time(), "record": record, "previous_hash": prev_hash}
         block["hash"] = hashlib.sha256(_canonical(block).encode()).hexdigest()
         self.chain.append(block)
@@ -417,7 +417,7 @@ class AuditLedger:
                            ledger_index=idx, payload_hash=payload_hash,
                            policy_name=policy_name, policy_version=policy_version)
 
-    def verify_chain(self, expected_head: Optional[str] = None) -> bool:
+    def verify_chain(self, expected_head: str | None = None) -> bool:
         """True when the chain starts at genesis, every block (genesis included) hashes to its stored hash,
         indices are contiguous and each block links to the previous hash. A truncated tail keeps those
         properties, so callers that hold the stored head hash pass it as expected_head to anchor the end."""
@@ -434,7 +434,7 @@ class AuditLedger:
         return expected_head is None or self.chain[-1]["hash"] == expected_head
 
 
-def _canonical(block: Dict[str, Any]) -> str:
+def _canonical(block: dict[str, Any]) -> str:
     return json.dumps(block, sort_keys=True)
 
 
@@ -493,10 +493,10 @@ class RateLimiter:
     def __init__(self, capacity: int = RATE_LIMIT_CAPACITY, refill_per_sec: float = RATE_LIMIT_REFILL_PER_SEC):
         self.capacity = capacity
         self.refill = refill_per_sec
-        self._buckets: Dict[str, Tuple[float, float]] = {}  # tenant -> (tokens, last_refill_ts)
+        self._buckets: dict[str, tuple[float, float]] = {}  # tenant -> (tokens, last_refill_ts)
         self._lock = asyncio.Lock()
 
-    async def check(self, tenant_id: str) -> Tuple[bool, float]:
+    async def check(self, tenant_id: str) -> tuple[bool, float]:
         async with self._lock:
             now = time.monotonic()
             tokens, last = self._buckets.get(tenant_id, (float(self.capacity), now))
@@ -529,7 +529,7 @@ class AdaptiveThresholdController:
         self.lo, self.hi, self.step = lo, hi, step
         self.min_samples = min_samples
         self._threshold = max(lo, min(hi, initial))
-        self._verdicts: Deque[bool] = deque(maxlen=window)  # True = false discovery (blocked but benign)
+        self._verdicts: deque[bool] = deque(maxlen=window)  # True = false discovery (blocked but benign)
         self._lock = asyncio.Lock()
         self.total_feedback = 0
 
@@ -537,7 +537,7 @@ class AdaptiveThresholdController:
     def threshold(self) -> float:
         return self._threshold
 
-    def observed_fdr(self) -> Optional[float]:
+    def observed_fdr(self) -> float | None:
         if not self._verdicts:
             return None
         return sum(self._verdicts) / len(self._verdicts)
@@ -558,7 +558,7 @@ class AdaptiveThresholdController:
             elif fdr < self.target_fdr * 0.5:
                 self._threshold = max(self.lo, round(self._threshold - self.step, 4))
 
-    def stats(self) -> Dict[str, Any]:
+    def stats(self) -> dict[str, Any]:
         return {
             "threshold": self._threshold,
             "target_fdr": self.target_fdr,
@@ -606,20 +606,20 @@ _CIRCUIT_CODE = {"CLOSED": 0, "HALF_OPEN": 1, "OPEN": 2}
 # Response pipeline — generate + correct, per-request loop detection
 # ----------------------------------------------------------------------------
 class ResponsePipeline:
-    def __init__(self, attestation: AttestationService, breaker: "CircuitBreaker",
+    def __init__(self, attestation: AttestationService, breaker: CircuitBreaker,
                  policy: PolicyAdapter):
         self.policy = policy
         self.attestation = attestation
         self.breaker = breaker
 
     async def run(self, prompt: str, generator: Callable[[str], Awaitable[str]],
-                  input_risk: float) -> Tuple[ExecutionOutcome, int]:
+                  input_risk: float) -> tuple[ExecutionOutcome, int]:
         """Returns (outcome, attempts_used). attempts_used drives the retry-rate signal."""
         start = time.perf_counter()
         working = prompt
-        seen: Set[str] = set()                      # per-request only
+        seen: set[str] = set()                      # per-request only
         last_text = ""
-        last_verdict: Optional[OutputVerdict] = None
+        last_verdict: OutputVerdict | None = None
         attempts = 0
         shadow = bool(getattr(self.policy, "shadow", False))
 
@@ -674,14 +674,14 @@ class ResponsePipeline:
         return outcome, attempts
 
     @staticmethod
-    def _shadow_note(verdict: Optional[OutputVerdict], shadow: bool) -> str:
+    def _shadow_note(verdict: OutputVerdict | None, shadow: bool) -> str:
         """Non-empty only when a shadow policy rejected the output. The 'shadow:' prefix is what the audit
         ledger keys on, so a shadow decision is hashed into the chain and never passes silently."""
         if shadow and verdict is not None and not verdict.acceptable:
             return "shadow: output policy would have blocked: " + "; ".join(verdict.violations or ["unspecified"])
         return ""
 
-    async def _finalize(self, text: str, verdict: Optional[OutputVerdict], attempts: int,
+    async def _finalize(self, text: str, verdict: OutputVerdict | None, attempts: int,
                         input_risk: float, start: float, style_enforced: bool, note: str = "") -> ExecutionOutcome:
         entropy = round(1.0 + len(text) * 0.002, 4)
         telemetry = Telemetry(entropy=entropy, risk_score=input_risk)
@@ -707,7 +707,7 @@ class ResponsePipeline:
 # ----------------------------------------------------------------------------
 class Gateway:
     def __init__(self, generator: Callable[[str], Awaitable[str]],
-                 policy: Optional[PolicyAdapter] = None, store=None):
+                 policy: PolicyAdapter | None = None, store=None):
         if policy is None:
             # BaselinePolicy is a tripwire for prompt-injection phrases, not a harm classifier (measured recall on
             # paraphrased attacks: 0 of 8, see REALITY_CHECK.md). A silent default reads as protection, so prod must choose.
@@ -734,12 +734,12 @@ class Gateway:
         self.store = store if store is not None else make_store(settings.audit_backend, settings.audit_db_path)
         self.ledger = AuditLedger(self.store)
         self.health_engine = GatewayHealthEngine(backlog_capacity=ATTESTATION_QUEUE_SIZE)  # URE regime engine
-        self._traces: Dict[str, TraceBundle] = {}
+        self._traces: dict[str, TraceBundle] = {}
         self._traces_lock = asyncio.Lock()
-        self._adjudicated: Set[str] = set()           # trace ids that already supplied feedback
+        self._adjudicated: set[str] = set()           # trace ids that already supplied feedback
         # rolling windows for responsive operational signals
-        self._recent: Deque[Tuple[bool, int]] = deque(maxlen=100)
-        self._latencies: Deque[float] = deque(maxlen=200)
+        self._recent: deque[tuple[bool, int]] = deque(maxlen=100)
+        self._latencies: deque[float] = deque(maxlen=200)
 
     async def set_policy(self, policy: PolicyAdapter) -> None:
         """Hot-swap the active policy at runtime (lock-guarded). The governance core
@@ -766,7 +766,7 @@ class Gateway:
             raise ValueError("server load must be a finite number from 0.0 to 1.0")
         self._server_load = float(load)
 
-    async def process(self, request_text: str, tenant_id: Optional[str] = None,
+    async def process(self, request_text: str, tenant_id: str | None = None,
                       compute_load: float | None = None) -> TraceBundle:
         if compute_load is not None:
             # Kept so old callers do not break, and ignored on every path: a caller-supplied load drove one health
@@ -792,7 +792,7 @@ class Gateway:
                                            telemetry=None, attestation=None, runtime_ms=0.0,
                                            note="upstream circuit open")
                 attempts = 0
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 (any upstream failure becomes a 502 outcome)
                 # A real upstream failure (breaker already recorded it inside the pipeline).
                 outcome = ExecutionOutcome(status=502, session_id=f"GSA-{secrets.token_hex(3).upper()}",
                                            response=None, attempts=0, style_enforced=False, style_report=None,
@@ -861,7 +861,7 @@ class Gateway:
                     health["regime"], health["status"], self.breaker.state)
         return bundle
 
-    async def get_trace(self, trace_id: str) -> Optional[TraceBundle]:
+    async def get_trace(self, trace_id: str) -> TraceBundle | None:
         async with self._traces_lock:
             return self._traces.get(trace_id)
 
@@ -892,7 +892,7 @@ class Gateway:
             await self.threshold_controller.record_feedback(blocked and not hard, was_actually_risky)
         return True
 
-    async def list_traces(self, tenant_id: str, limit: int, offset: int) -> Tuple[int, List[Dict[str, Any]]]:
+    async def list_traces(self, tenant_id: str, limit: int, offset: int) -> tuple[int, list[dict[str, Any]]]:
         """Tenant-scoped, paginated trace summaries (newest first)."""
         async with self._traces_lock:
             mine = [b for b in self._traces.values() if b.tenant_id == tenant_id]
@@ -980,7 +980,7 @@ class TraceHeaderMiddleware(BaseHTTPMiddleware):
 app.add_middleware(TraceHeaderMiddleware)
 
 
-async def verify_tenant(credentials: HTTPAuthorizationCredentials = Security(security_bearer)) -> str:
+async def verify_tenant(credentials: HTTPAuthorizationCredentials = Security(security_bearer)) -> str:  # noqa: B008 (FastAPI dependency)
     """Resolve the bearer token to a tenant id. RS256 JWT when a public key is
     configured (signature + expiry + issuer + audience checked); a labelled dev
     fallback otherwise, accepted only when GSA_ENV=dev (every other profile,

@@ -1,0 +1,25 @@
+# Ruff settings for the CI lint gate (.github/workflows/ci.yml pins the ruff version).
+# The rule selection is ruff's default; only the scope and the exceptions below are set here.
+
+# CI and the Docker image both run Python 3.12.
+target-version = "py312"
+
+# The code is written to about 120 columns. Line length is not itself a lint rule here (E501 is not selected);
+# this only sets the width the import sorter wraps at.
+line-length = 120
+
+# archive/ is the preserved record of the reconstruction (see README.md and archive/consolidated/README.md).
+# Nothing live imports it, it is not run or tested, and it is kept verbatim, so it is not linted.
+extend-exclude = ["archive"]
+
+[lint.per-file-ignores]
+# Existing test files are not edited in the lint cleanup (the run rule is that existing tests are never edited),
+# so the findings ruff reports in them are ignored per file, by exact code, until a change that may edit them.
+"test_baseline_policy.py" = ["PLW1510"]
+"test_cns_connector.py" = ["PLR0402", "I001", "RUF100"]
+"test_cns_independence.py" = ["PLW1510"]
+"test_gsa_gateway.py" = ["I001", "F401", "RUF059", "RUF100"]
+"test_hardening.py" = ["I001", "UP017", "RUF100"]
+"test_policy_seam.py" = ["F401", "PLW1510", "I001", "SIM222", "RUF100", "SIM103", "F841"]
+"test_reinspection.py" = ["PLW1510"]
+"test_secret_key.py" = ["PLW1510"]
