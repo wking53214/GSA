@@ -13,9 +13,10 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          pip install pytest ruff
+          pip install pytest ruff==0.17.7
       - name: Lint
-        run: ruff check . || true
+        # A finding fails the build. Scope and exceptions are in ruff.toml (archive/ is excluded).
+        run: ruff check .
       - name: Test
         run: pytest -q test_gsa_gateway.py test_policy_seam.py test_hardening.py test_secret_key.py test_cns_connector.py test_cns_independence.py test_reinspection.py test_baseline_policy.py
       - name: Self-test + engine calibration
