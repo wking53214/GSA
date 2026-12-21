@@ -168,6 +168,8 @@ Line counts as of 2026-12-02 (`wc -l` at commit `5830f94`); test counts are case
 | **test_baseline_policy.py** | 30 baseline policy test cases | 129 |
 | **test_backpressure_attestation.py** | 5 backpressure tests (not in the CI test list) | 39 |
 
+**`ure_engine.py` input.** The engine assumes finite numbers and does not check its input. A NaN signal clamps to the ceiling, so it reads as high pressure, not calm; a `None` signal raises `TypeError`; and an empty map reads every signal at its default, so `{}` classifies as NOMINAL. Its only caller is the gateway (`gsa_gateway.py:66`, `:736`, `:828`), which always supplies finite values: seven computed keys (`:819-827`), with the rates divided by `len(self._recent) or 1` (`:814`), and `risk_score` from the policy's `InputVerdict`, which refuses a score outside [0, 1], NaN included (`policy_api.py:49-51`). A new caller must supply finite values itself.
+
 ---
 
 ## Production Readiness
