@@ -158,7 +158,7 @@ kubectl port-forward -n monitoring svc/grafana 3000:3000
 # Expected: All 12 panels displaying data
 
 # 6. Load test
-for i in {1..100}; do
+for i in {1..50}; do  # stays under the 60-request burst limit
   curl -s http://localhost:8000/api/v3/evaluate \
     -H "Authorization: Bearer $JWT" \
     -H "Content-Type: application/json" \
