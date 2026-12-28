@@ -7,9 +7,14 @@ This guide covers deploying GSA to Kubernetes and validating the manifests again
 - A Kubernetes cluster (1.20+)
 - `kubectl` configured and authenticated
 - Docker image `gsa-gateway:3.1.0` available (build with `docker build -t gsa-gateway:3.1.0 .`)
-- Prometheus and Grafana installed (or available via Helm)
+- Prometheus and Grafana running in a namespace called `monitoring`. If yours is different, change it in the
+  commands below and in `k8s/prometheus-configmap.yaml` and `k8s/grafana-configmap.yaml`
 
-## Step 1: Create secrets
+## Step 1: Create the namespace and secrets
+
+```bash
+kubectl apply -f k8s/namespace.yaml
+```
 
 Generate the required secrets and store them in your secret manager:
 
@@ -39,22 +44,15 @@ kubectl apply -f k8s/secret.yaml
 
 ## Step 2: Apply manifests
 
-Apply the Kubernetes manifests in order:
+Apply the gateway manifests:
 
 ```bash
-kubectl apply -f k8s/namespace.yaml
 kubectl apply -f k8s/pvc.yaml
 kubectl apply -f k8s/service.yaml
-kubectl apply -f k8s/prometheus-configmap.yaml
-kubectl apply -f k8s/grafana-configmap.yaml
 kubectl apply -f k8s/deployment.yaml
 ```
 
-Or apply all at once:
-
-```bash
-kubectl apply -f k8s/
-```
+The two monitoring files are applied in steps 3 and 4.
 
 Verify deployment:
 
@@ -66,35 +64,51 @@ kubectl logs -f deployment/gsa-gateway -n gsa
 
 ## Step 3: Configure Prometheus
 
-The `k8s/prometheus-configmap.yaml` manifest includes scrape configuration for the GSA gateway.
-Mount it into your Prometheus pod:
+### Option A: Helm (kube-prometheus-stack)
 
-### Option A: Helm (recommended)
+This adds the scrape job and the rules in `alerts.yml` to a release named `prometheus`. If you already set
+`additionalScrapeConfigs`, add the job to your own list, because Helm replaces lists instead of merging them.
 
 ```bash
+cat > /tmp/gsa-values.yaml <<EOF
+prometheus:
+  prometheusSpec:
+    additionalScrapeConfigs:
+      - job_name: gsa-gateway
+        metrics_path: /metrics
+        static_configs:
+          - targets: ["gsa-gateway.gsa.svc.cluster.local:80"]
+additionalPrometheusRulesMap:
+  gsa:
+$(sed 's/^/    /' alerts.yml)
+EOF
+
 helm upgrade prometheus prometheus-community/kube-prometheus-stack \
-  --namespace monitoring \
-  --set prometheus.additionalServiceMonitorConfigs[0].static_configs[0].targets='["gsa-gateway.gsa.svc.cluster.local:80"]' \
-  --set prometheus.additionalServiceMonitorConfigs[0].job_name='gsa-gateway'
+  --namespace monitoring --reset-then-reuse-values -f /tmp/gsa-values.yaml
 ```
 
 ### Option B: Manual ConfigMap mount
 
-If running Prometheus directly, mount the ConfigMap:
+For a plain Prometheus Deployment whose container is named `prometheus`. This replaces everything in
+`/etc/prometheus`. If your Prometheus already scrapes other targets, copy the job and rules from
+`k8s/prometheus-configmap.yaml` into your own config instead.
 
 ```bash
-# Update your Prometheus Deployment to mount the ConfigMap
-kubectl patch deployment prometheus -n monitoring \
-  -p '{"spec":{"template":{"spec":{"volumes":[{"name":"gsa-config","configMap":{"name":"prometheus-gsa","defaultMode":420}}]}}}}'
+kubectl apply -f k8s/prometheus-configmap.yaml
+
+kubectl patch deployment prometheus -n monitoring -p '{"spec":{"template":{"spec":{
+  "volumes":[{"name":"gsa-config","configMap":{"name":"prometheus-gsa"}}],
+  "containers":[{"name":"prometheus","volumeMounts":[{"name":"gsa-config","mountPath":"/etc/prometheus"}]}]
+}}}}'
 ```
 
 ### Verify Prometheus scraping
 
 ```bash
-# Port-forward to Prometheus
+# Port-forward to Prometheus (Option A service name: prometheus-kube-prometheus-prometheus)
 kubectl port-forward -n monitoring svc/prometheus 9090:9090
 
-# Visit http://localhost:9090/targets and verify gsa-gateway is HEALTHY
+# Visit http://localhost:9090/targets and verify gsa-gateway is UP
 ```
 
 ## Step 4: Load Grafana dashboard
@@ -104,6 +118,7 @@ Load the GSA dashboard into Grafana:
 ### Option A: Grafana UI (manual)
 
 1. Port-forward to Grafana: `kubectl port-forward -n monitoring svc/grafana 3000:3000`
+   (kube-prometheus-stack: `svc/prometheus-grafana 3000:80`)
 2. Visit http://localhost:3000 and log in
 3. Go to Dashboards → Import
 4. Paste the contents of `grafana/gsa_gateway_dashboard.json`
@@ -112,28 +127,40 @@ Load the GSA dashboard into Grafana:
 
 ### Option B: Grafana provisioning
 
-Mount the ConfigMap into Grafana and provision the dashboard:
+Create a ConfigMap with the dashboard. Grafana fills in the dashboard's datasource only on a manual import, so `sed`
+does it here:
 
 ```bash
-# Apply the Grafana ConfigMaps
+sed 's/${DS_PROMETHEUS}/prometheus/g' grafana/gsa_gateway_dashboard.json > /tmp/gsa_gateway_dashboard.json
+
+kubectl create configmap grafana-gsa-dashboard -n monitoring \
+  --from-file=/tmp/gsa_gateway_dashboard.json --dry-run=client -o yaml | kubectl apply -f -
+```
+
+With kube-prometheus-stack, label it and Grafana loads it. Nothing else is needed:
+
+```bash
+kubectl label configmap grafana-gsa-dashboard -n monitoring grafana_dashboard=1
+```
+
+For a plain Grafana Deployment whose container is named `grafana`, mount it with the provisioning config. This
+replaces any existing files in the two provisioning folders:
+
+```bash
 kubectl apply -f k8s/grafana-configmap.yaml
 
-# Update your Grafana Deployment to mount provisioning configs
-kubectl patch deployment grafana -n monitoring \
-  -p '{"spec":{"template":{"spec":{"volumes":[
+kubectl patch deployment grafana -n monitoring -p '{"spec":{"template":{"spec":{
+  "volumes":[
     {"name":"provisioning-datasources","configMap":{"name":"grafana-provisioning-datasources"}},
     {"name":"provisioning-dashboards","configMap":{"name":"grafana-provisioning-dashboards"}},
     {"name":"dashboards","configMap":{"name":"grafana-gsa-dashboard"}}
-  ]}}}}'
-```
-
-Then create a ConfigMap with the dashboard JSON:
-
-```bash
-kubectl create configmap grafana-gsa-dashboard \
-  -n gsa \
-  --from-file=gsa_gateway_dashboard.json=grafana/gsa_gateway_dashboard.json \
-  --dry-run=client -o yaml | kubectl apply -f -
+  ],
+  "containers":[{"name":"grafana","volumeMounts":[
+    {"name":"provisioning-datasources","mountPath":"/etc/grafana/provisioning/datasources"},
+    {"name":"provisioning-dashboards","mountPath":"/etc/grafana/provisioning/dashboards"},
+    {"name":"dashboards","mountPath":"/var/lib/grafana/dashboards"}
+  ]}]
+}}}}'
 ```
 
 ## Step 5: Validate the gateway
@@ -199,7 +226,7 @@ Verify that all 12 panels are displaying data:
 3. **Composite health risk** — should be well below 0.8
 4. **Attestation queue depth** — should be low
 5. **Request rate by status** — should show success rate and error rate
-6. **Blocks by reason** — should show block breakdown
+6. **Blocks by reason** — should show block breakdown (empty until at least one request has been blocked)
 7. **Latency percentiles** — should show p50, p95, p99
 8. **Rate limiting** — should show active rate-limit buckets
 9. **Risk threshold vs observed FDR** — should track together
@@ -219,6 +246,8 @@ kubectl logs <pod-name> -n gsa
 Common issues:
 - Secret not mounted: verify `gsa-secrets` exists in the `gsa` namespace
 - PVC not found: verify `gsa-audit-pvc` exists
+- PVC stays Pending: `k8s/pvc.yaml` asks for a storage class named `standard`. Run `kubectl get storageclass` and
+  change the name if your cluster does not have it
 - Image not available: verify `gsa-gateway:3.1.0` is in your registry
 
 ### No metrics appearing
@@ -230,7 +259,7 @@ Common issues:
 ### Grafana dashboard empty
 
 - Verify Prometheus datasource is configured and healthy
-- Verify the dashboard UID matches the provisioning config
+- Verify the datasource UID is `prometheus`, the value step 4 writes into the dashboard
 - Check Grafana logs: `kubectl logs -n monitoring deployment/grafana`
 
 ## Cleanup

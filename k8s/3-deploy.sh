@@ -34,12 +34,6 @@ echo "✓ PersistentVolumeClaim created"
 kubectl apply -f "$SCRIPT_DIR/service.yaml"
 echo "✓ Service created"
 
-kubectl apply -f "$SCRIPT_DIR/prometheus-configmap.yaml"
-echo "✓ Prometheus ConfigMap created"
-
-kubectl apply -f "$SCRIPT_DIR/grafana-configmap.yaml"
-echo "✓ Grafana ConfigMaps created"
-
 kubectl apply -f "$SCRIPT_DIR/deployment.yaml"
 echo "✓ Deployment created"
 
@@ -52,4 +46,5 @@ echo "✓ Deployment successful"
 kubectl get all -n gsa
 
 echo ""
+echo "Prometheus and Grafana are set up separately: K8S_DEPLOYMENT.md, steps 3 and 4"
 echo "Next: Run ./k8s/4-validate.sh"

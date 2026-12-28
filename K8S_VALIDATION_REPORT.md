@@ -6,7 +6,7 @@
 
 ✓ **YAML Syntax** — All manifests parse as valid YAML
 ✓ **Resource Definitions** — 7 resources defined (1 Namespace, 1 Deployment, 1 Service, 1 PVC, 3 ConfigMaps)
-✓ **Namespace Isolation** — All resources in `gsa` namespace except Namespace itself
+✓ **Namespace Isolation** — Gateway resources in `gsa`; the Prometheus and Grafana ConfigMaps in `monitoring`
 
 ## Security Posture
 
@@ -63,7 +63,7 @@
 ## Observability Configuration
 
 ✓ **Prometheus ConfigMap**
-  - Scrape target: gsa-gateway:80
+  - Scrape target: gsa-gateway.gsa.svc.cluster.local:80
   - Interval: 15s
   - Metrics path: /metrics (12 metrics exported)
 
@@ -131,7 +131,7 @@ Before applying manifests:
 
 ## Live Deployment Validation Steps
 
-Once `kubectl apply -f k8s/` succeeds:
+After steps 1 to 4 of `K8S_DEPLOYMENT.md`:
 
 ```bash
 # 1. Verify pod runs
@@ -150,7 +150,7 @@ curl http://localhost:8000/metrics | grep gsa_
 # 4. Verify Prometheus scrapes
 kubectl port-forward -n monitoring svc/prometheus 9090:9090
 # Visit http://localhost:9090/targets
-# Expected: gsa-gateway HEALTHY
+# Expected: gsa-gateway UP
 
 # 5. Verify Grafana dashboard
 kubectl port-forward -n monitoring svc/grafana 3000:3000
