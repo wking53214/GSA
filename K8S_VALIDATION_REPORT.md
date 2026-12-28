@@ -1,6 +1,18 @@
 # GSA Kubernetes Deployment Validation Report
 
-**Status:** Static review of the manifests only. They have not been applied to a live cluster (README "Kubernetes"), so nothing below is a live validation.
+**Status:** Tested on a one-machine test cluster on 2026-12-28. Not run on a cloud or multi-machine cluster, or in production. The sections below, except "Test Cluster Run", are a static review.
+
+## Test Cluster Run (2026-12-28)
+
+Run on kind with Kubernetes 1.34, Prometheus 3.5.0 and Grafana 12.1.0, following `K8S_DEPLOYMENT.md`:
+
+- The gateway, Prometheus and Grafana rolled out, and the checks in `k8s/4-validate.sh` passed
+- The Prometheus target was up and all 4 alert rules loaded
+- All 12 dashboard panels returned data
+- 50 of 50 load test requests returned 200. This is a smoke test, not a capacity test
+
+Not covered: a real `helm upgrade` (the values were only rendered, with chart 96.11.1), alerts firing, behavior under
+sustained load, pod or node failure, and other storage classes.
 
 ## Manifest Validation
 
@@ -173,6 +185,6 @@ curl http://localhost:8000/metrics | grep gsa_requests_total
 ✓ **Manifests Validated** (+0.1) — When applied and verified against live cluster
 ✓ **Grafana Validated** (+0.05) — When dashboard displays all metrics with correct thresholds
 
-**Current Score:** 8.17/10 (manifests + dashboard unvalidated; self-assigned, see README "Production Readiness")
+**Current Score:** 8.17/10 (left unchanged after the test-cluster run, which does not show production readiness; self-assigned, see README "Production Readiness")
 **Post-Validation Score:** 8.27/10 (manifests + dashboard validated)
 **Path to 8.5:** Implement shared cross-replica state backend (+0.2)

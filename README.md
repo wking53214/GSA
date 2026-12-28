@@ -43,7 +43,7 @@ GSA (Governance Substrate Architecture) is a **universal LLM-governance control 
 - **What it does not own.** The detection logic itself (policies do), identity issuance (an external IdP issues the JWT), custody of the audit trail beyond one SQLite file per process, and anything outside this gateway's own traffic.
 - **Depends on.** `requirements.txt`. CNS is optional (`gsa_cns_connector.py`, binding only). `ure_engine.py` here is the health engine used by the gateway.
 - **Depended on by.** None found (checked 2026-12-10 across the ≡TACK workspace clones): no repository imports `gsa_gateway` or `policy_api` or declares this repo as a dependency. `sentinel_os` has its own self-contained `sage_k/gsa_adapter.py` (standard library only), `URE/tests/test_gsa_compat.py` copies one call line from `gsa_gateway.py` as a fixture without importing it, and `GSA-815` mentions GSA in its docs.
-- **Verified versus declared.** Verified by tests on 2026-11-15: the gateway and policy seam behavior in the 123-test suite. Declared only: load capacity, k8s behavior, the scorecard, and the bug bounty plan below.
+- **Verified versus declared.** Verified by tests on 2026-11-15: the gateway and policy seam behavior in the 123-test suite. The k8s setup was run on a one-machine test cluster on 2026-12-28 (see "Kubernetes"). Declared only: load capacity, k8s behavior beyond that test, the scorecard, and the bug bounty plan below.
 
 ### Security and failure behavior
 
@@ -189,7 +189,7 @@ Line counts as of 2026-12-02 (`wc -l` at commit `5830f94`); test counts are case
 
 **Remaining work:**
 - Shared cross-replica state (Redis); the deployment pins one replica because state is per process
-- Applying and validating the k8s manifests on a live cluster
+- Validating the k8s setup on a cloud or multi-machine cluster (so far: a one-machine test cluster)
 
 See `PRODUCTION_READINESS.md` for the full scorecard and roadmap.
 
@@ -291,7 +291,9 @@ Starts gateway on :8000, Prometheus on :9090.
 
 ### Kubernetes
 
-Manifests are in `k8s/`. They have not been applied against a live cluster.
+Manifests are in `k8s/`. They were run on a one-machine test cluster (kind, Kubernetes 1.34)
+on 2026-12-28: the gateway ran, Prometheus scraped it, the alert rules loaded (none fired) and all 12 dashboard panels
+showed data. They have not been run on a cloud or multi-machine cluster, or in production.
 
 ```bash
 docker build -t gsa-gateway:3.1.0 .
@@ -380,8 +382,8 @@ A plan only: no code in this repository targets the program, Constitutional Clas
 - **PRODUCTION_READINESS.md**; full scorecard, dimension by dimension
 - **REALITY_CHECK.md**; first contact with the simulated jailbreak set
 - **RUNBOOK.md**; deploy, scale, incidents, rollback, backup
-- **K8S_DEPLOYMENT.md**; step-by-step k8s deployment (the manifests have not been applied to a live cluster)
-- **K8S_VALIDATION_REPORT.md**; static review of the k8s manifests, not a live validation
+- **K8S_DEPLOYMENT.md**; step-by-step k8s deployment (tested on a one-machine test cluster on 2026-12-28, not in production)
+- **K8S_VALIDATION_REPORT.md**; static review of the k8s manifests, plus the result of the 2026-12-28 test-cluster run
 - **README.md** (this file); architecture, quick start, modules
 - **`archive/consolidated/README.md`**; what the merged archive holds, with a README of its own in `gsa-governance-core/` and `gsa-master-kernel/` (both describe archived material, not the live gateway)
 
