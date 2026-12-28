@@ -166,7 +166,7 @@ curl http://localhost:8000/metrics | grep gsa_
 
 ```bash
 # Generate load against the gateway
-for i in {1..100}; do
+for i in {1..50}; do  # stays under the 60-request burst limit
   curl -s http://localhost:8000/api/v3/evaluate \
     -H "Authorization: Bearer $JWT_TOKEN" \
     -H "Content-Type: application/json" \
@@ -184,7 +184,7 @@ Visit Prometheus UI (`http://localhost:9090/graph`):
 
 ```promql
 # Check that metrics are being collected
-gsa_request_rate_total
+gsa_requests_total
 gsa_health_composite_risk
 gsa_circuit_state
 ```

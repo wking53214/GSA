@@ -24,7 +24,7 @@ if [ -z "$GSA_HMAC_KEY" ]; then
   echo ""
   echo "Generating HMAC key..."
   export GSA_HMAC_KEY=$(openssl rand -hex 32)
-  echo "  HMAC_KEY=$GSA_HMAC_KEY"
+  echo "  Generated. It is not shown here; it is stored in the gsa-secrets secret."
 fi
 
 # Check for JWT public key
