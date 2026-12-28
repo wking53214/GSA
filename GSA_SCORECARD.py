@@ -116,7 +116,7 @@ DIMENSIONS = [
             "ground-truth path for adaptive learning."),
         "gaps": [
             "URE thresholds + FDR target are tuned for synthetic loads; should be re-calibrated on real customer traffic patterns post-deploy",
-            "Adaptive state is per-instance; no OpenTelemetry spans (alert rules and a Grafana dashboard now ship, unvalidated against live instances)",
+            "Adaptive state is per-instance; no OpenTelemetry spans (alert rules and a Grafana dashboard ship, tested only on a one-machine test cluster on 2026-12-28)",
         ],
         "ready_for": "Production as-is; threshold tuning is an operator responsibility once live traffic is observed.",
     },
@@ -161,12 +161,12 @@ DIMENSIONS = [
             "a GitHub Actions CI pipeline (lint, pytest, self-test, image build) + an operational RUNBOOK.md "
             "(deploy, scale, incident response, rollback, backup)."),
         "gaps": [
-            "k8s manifests now shipped (k8s/) but not yet applied against a live cluster",
-            "Grafana dashboard now shipped (grafana/) but not yet loaded into a live Grafana",
+            "k8s manifests (k8s/) tested only on a one-machine test cluster on 2026-12-28, not in production",
+            "Grafana dashboard (grafana/) loaded and showing data in that same test, not in production",
             "No Helm chart / Terraform; manifests are plain YAML",
             ("Manifests pin replicas=1 on purpose: audit store, rate limiter, circuit breaker "
              "and FDR controller are all per-process state, so scaling out needs a shared backend first"),
-            "Image build not yet validated in this environment (no Docker available here); CI builds it",
+            "CI builds the image but does not publish it to a registry",
         ],
         "ready_for": "Container/compose/single-replica k8s production; multi-replica needs shared cross-replica state.",
     },

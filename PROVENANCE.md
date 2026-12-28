@@ -111,8 +111,8 @@ policy quality correctly, and that the gap is policy work, not architecture work
 - **`archive/gsa_core_framework_v85.py` is partial** (93 lines). The full "GSA Core Framework
   v8.5" text was pasted into the session but only the excerpt written to disk survives as code.
 - **No Helm chart or Terraform.** `k8s/` ships plain YAML manifests, added after the
-  reconstruction (see "Added after reconstruction" below). They have not been applied
-  against a live cluster.
+  reconstruction (see "Added after reconstruction" below). They were run on a
+  one-machine test cluster on 2026-12-28, not in production.
 - **Multi-replica is not supported.** The audit store, rate limiter, circuit breaker and FDR
   threshold controller are all per-process state, so the k8s manifests pin `replicas: 1` on
   purpose. Scaling out requires a shared backend, which the scorecard lists as the main
@@ -145,13 +145,16 @@ marked separately so the reconstruction stays auditable:
 
 | Path | What it is |
 |---|---|
-| `k8s/` | Deployment, Service, PVC, Namespace and a Secret template for the gateway. Structure and security posture (non-root pod context, dropped capabilities, read-only root filesystem, seccomp) follow the manifests in the descendant `GSA-815` repo; the workload, ports, probes and environment are GSA's own, taken from `Dockerfile` and `config.py`. Valid YAML, never applied to a cluster |
-| `grafana/gsa_gateway_dashboard.json` | 16 panels over all 12 Prometheus metrics the gateway actually exports. Panel thresholds match `alerts.yml`. Valid JSON, never loaded into a live Grafana |
+| `k8s/` | Deployment, Service, PVC, Namespace and a Secret template for the gateway. Structure and security posture (non-root pod context, dropped capabilities, read-only root filesystem, seccomp) follow the manifests in the descendant `GSA-815` repo; the workload, ports, probes and environment are GSA's own, taken from `Dockerfile` and `config.py`. Run on a one-machine test cluster on 2026-12-28 |
+| `grafana/gsa_gateway_dashboard.json` | 16 panels over all 12 Prometheus metrics the gateway actually exports. Panel thresholds match `alerts.yml`. Loaded into Grafana on that same test cluster |
 
 Two scorecard edits accompany them, both narrowing claims rather than raising scores:
 the `Deployment & Operations` and `Operational Health` gap lists now say these artifacts
 exist but are unvalidated. **The 8.17/10 total is unchanged.** Shipping a manifest is not
 the same as proving it runs, and the score should not move until it does.
+
+Update 2026-12-28: both ran on a one-machine test cluster (see `K8S_VALIDATION_REPORT.md`). The gap lists now say so.
+The score still does not move, because a small test cluster does not show production readiness.
 
 `PRODUCTION_READINESS_SCORECARD.py` was moved to `archive/PRODUCTION_READINESS_SCORECARD_7.19.py`.
 It scored the identical nine dimensions at 7.19/10 and is an earlier state of the same
