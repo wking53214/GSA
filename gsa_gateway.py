@@ -740,6 +740,8 @@ class Gateway:
         # rolling windows for responsive operational signals
         self._recent: deque[tuple[bool, int]] = deque(maxlen=100)
         self._latencies: deque[float] = deque(maxlen=200)
+        # True = the call failed (502). Only calls made while the breaker was CLOSED: it covers its own trial calls.
+        self._upstream_failed: deque[bool] = deque(maxlen=100)
 
     async def set_policy(self, policy: PolicyAdapter) -> None:
         """Hot-swap the active policy at runtime (lock-guarded). The governance core
@@ -783,6 +785,7 @@ class Gateway:
             self._recent.append((True, 0))
             M_BLOCKED.labels(reason="risk" if risk.blocked else "substrate").inc()
         else:
+            breaker_was_closed = self.breaker.state == "CLOSED"
             try:
                 outcome, attempts = await self.pipeline.run(request_text, self.generator, risk.score)
             except CircuitOpenError:
@@ -807,6 +810,8 @@ class Gateway:
             if outcome.attempts:
                 M_ATTEMPTS.observe(outcome.attempts)
             self._recent.append((outcome.status != 200, max(0, attempts - 1)))
+            if breaker_was_closed and outcome.status != 503:      # 503 = the breaker refused, so no call was made
+                self._upstream_failed.append(outcome.status == 502)
 
         await self.substrate.update(self._server_load)
 
@@ -815,6 +820,8 @@ class Gateway:
         reject_rate = sum(1 for rej, _ in self._recent if rej) / window
         retry_rate = sum(r for _, r in self._recent) / window
         mean_latency = (sum(self._latencies) / len(self._latencies)) if self._latencies else 0.0
+        # Divided by at least 20 calls, so one failure on a fresh gateway does not read as a high failure rate.
+        upstream_failure_rate = sum(self._upstream_failed) / max(len(self._upstream_failed), 20)
         substrate_health = await self.substrate.health()
         telemetry = {
             "risk_score": risk.score,
@@ -824,6 +831,7 @@ class Gateway:
             "queue_saturation": self.attestation._queue.qsize() / max(ATTESTATION_QUEUE_SIZE, 1),
             "substrate_health": substrate_health,
             "circuit_state": self.breaker.state,
+            "upstream_failure_rate": upstream_failure_rate,
         }
         result = self.health_engine.classify(telemetry)
         health = {

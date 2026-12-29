@@ -134,6 +134,11 @@ class TrajectoryEngine:
 # ---------------------------------------------------------------------------
 # Telemetry -> pressures (kept from the redesign)
 # ---------------------------------------------------------------------------
+# Failure pressure per unit of upstream failure rate. At 4, a rate just above 20% is enough on its own to read
+# STRESSED, the same line as the GSAUpstreamFailures alert. A starting value: no real traffic has tuned it.
+_UPSTREAM_FAILURE_GAIN = 4.0
+
+
 class TelemetryAdapter:
     def to_state_vector(self, t: dict[str, Any], ts: float) -> StateVector:
         risk = float(t.get("risk_score", 0.0))
@@ -144,6 +149,7 @@ class TelemetryAdapter:
         queue_sat = float(t.get("queue_saturation", 0.0))
         substrate = float(t.get("substrate_health", 1.0))
         circuit = str(t.get("circuit_state", "CLOSED"))
+        upstream_failures = float(t.get("upstream_failure_rate", 0.0))
         adversarial = float(t.get("adversarial_events", 0.0))
         drift = float(t.get("drift_metric", 0.0))
         # A breaker that is not CLOSED means the upstream is failing, so failure pressure is full. It hides its own
@@ -152,7 +158,7 @@ class TelemetryAdapter:
         return StateVector(
             threat_pressure=_clamp(risk * 0.7 + blocked_rate * 0.3),
             latency_pressure=_clamp(latency_ms / 1000.0 + latency_vol),
-            failure_pressure=1.0 if upstream_down else _clamp(retry_rate),
+            failure_pressure=1.0 if upstream_down else _clamp(max(retry_rate, _UPSTREAM_FAILURE_GAIN * upstream_failures)),
             drift_pressure=_clamp(drift),
             adversarial_pressure=_clamp(adversarial),
             resource_pressure=_clamp(queue_sat + (1.0 - substrate)),

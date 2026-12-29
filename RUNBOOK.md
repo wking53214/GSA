@@ -45,7 +45,7 @@ docker compose up --build
 - **Metrics:** `GET /metrics` (Prometheus). Watch: `gsa_circuit_state`,
   `gsa_health_composite_risk`, `gsa_observed_fdr`, `gsa_risk_threshold`,
   `gsa_request_latency_ms`, `gsa_rate_limited_total`.
-- **Alerts:** shipped in `alerts.yml` (circuit open, regressive health, FDR drift,
+- **Alerts:** shipped in `alerts.yml` (circuit open, upstream failures, regressive health, FDR drift,
   sustained rate limiting).
 
 ## 4. Incident response
@@ -57,6 +57,15 @@ docker compose up --build
 - Check upstream model health/latency first. The breaker auto-trials recovery after
   `GSA_CB_RECOVERY_TIMEOUT_S`. If upstream is healthy and it still trips, raise the
   threshold/timeout via env and roll the deployment.
+
+### Upstream failures (`GSAUpstreamFailures`: over 20% of upstream requests failing for 5m)
+- Meaning: the upstream model fails often, but not `GSA_CB_FAILURE_THRESHOLD` times in a row, so the breaker can stay
+  CLOSED. It also fires in a full outage, alongside the breaker alert.
+- Health reads STRESSED above the same 20%, over the last 100 upstream calls. It counts calls, not time, so with little
+  traffic it clears slowly after the upstream recovers.
+- The 20% is a starting value that no real traffic has tuned. To change it, edit the rule in `alerts.yml` and
+  `k8s/prometheus-configmap.yaml`, and the matching gain in `ure_engine.py`.
+- Check upstream errors in recent traces (`outcome.note` names the error type).
 
 ### Health REGRESSIVE / STRESSED (`gsa_health_composite_risk > 0.8`)
 - Inspect the regime via `/health` and recent traces (`GET /api/v3/traces`).
