@@ -29,6 +29,17 @@ data:
             annotations:
               summary: "GSA circuit breaker OPEN"
               description: "{{ $labels.instance }} has tripped its circuit breaker. Upstream may be failing."
+          - alert: GSAUpstreamFailures
+            # Same rule as alerts.yml. Failures too scattered to open the breaker never reach GSACircuitOpen.
+            expr: >-
+              sum by (instance) (rate(gsa_requests_total{status=~"502|503"}[5m]))
+              / sum by (instance) (rate(gsa_requests_total{status=~"200|502|503"}[5m])) > 0.2
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: "GSA upstream calls are failing"
+              description: "{{ $labels.instance }}: {{ $value | humanizePercentage }} of requests that passed the input gate failed upstream, above 20% for 5m."
           - alert: GSAHealthRegressive
             expr: gsa_health_composite_risk > 0.8
             for: 1m

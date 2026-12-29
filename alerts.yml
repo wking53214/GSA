@@ -8,6 +8,16 @@ groups:
         annotations:
           summary: "GSA upstream circuit breaker is OPEN"
           description: "The gateway has been fast-failing upstream calls for >30s."
+      - alert: GSAUpstreamFailures
+        # Failures too scattered to open the breaker never reach GSACircuitOpen. 403 blocks are left out.
+        expr: >-
+          sum by (instance) (rate(gsa_requests_total{status=~"502|503"}[5m]))
+          / sum by (instance) (rate(gsa_requests_total{status=~"200|502|503"}[5m])) > 0.2
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "GSA upstream calls are failing"
+          description: "{{ $value | humanizePercentage }} of requests that passed the input gate failed upstream, above 20% for 5m."
       - alert: GSAHealthRegressive
         expr: gsa_health_composite_risk > 0.8
         for: 2m
