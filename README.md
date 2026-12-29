@@ -1,7 +1,7 @@
 # GSA; Universal LLM Governance Control Plane
 
 **Status:** staging candidate, not production-proven. Version 3.1.0 in the Docker tag. Last checked 2026-11-19 at commit `d85cb84`; test counts and the module table re-checked 2026-12-09 at `852c179`. This repo's history was rewritten after the 2026-11-15 review, which used commit `987670e` (its twin is `cc83208`). License: Apache-2.0.
-**Tests:** 131 passed, 1 skipped without CNS and 296 passed with CNS v4.4.0 (EXECUTED 2026-12-09 at `852c179`, `python3 -m pytest -q` in the repo root); it was 123 passed, 1 skipped on 2026-11-15. Earlier text here said 51 tests. CI runs eight of the nine test files (not `test_backpressure_attestation.py`): run 48410417829 at `5302c0a` (2026-12-09) logged 126 passed, 1 skipped in the `test` job and 291 passed in the `cns` job.
+**Tests:** 133 passed, 1 skipped without CNS and 298 passed with CNS v4.5.1 (EXECUTED 2026-12-28, Python 3.12, `python3 -m pytest -q` in the repo root). Earlier: 131 passed, 1 skipped without CNS and 296 passed with CNS v4.4.0 (EXECUTED 2026-12-09 at `852c179`, `python3 -m pytest -q` in the repo root); it was 123 passed, 1 skipped on 2026-11-15. Earlier text here said 51 tests. CI runs eight of the nine test files (not `test_backpressure_attestation.py`): run 48410417829 at `5302c0a` (2026-12-09) logged 126 passed, 1 skipped in the `test` job and 291 passed in the `cns` job.
 **Load figures:** the 2,800 to 3,500 requests per second figure from earlier versions of this file was not re-measured (UNKNOWN today). `loadtest.py` is the script that produced it.
 
 > **This repository was reconstructed from archived development transcripts.**
@@ -156,9 +156,9 @@ Line counts as of 2026-12-02 (`wc -l` at commit `5830f94`); test counts are case
 | **persistence.py** | SQLite/memory audit store | 154 |
 | **config.py** | 12-factor environment config | 99 |
 | **backpressure.py** | queue delay signal | 72 |
-| **ure_engine.py** | health classification (URE) | 293 |
+| **ure_engine.py** | health classification (URE) | 296 |
 | **gsa_cns_connector.py** | optional CNS binding | 269 |
-| **test_gsa_gateway.py** | 38 gateway tests | 631 |
+| **test_gsa_gateway.py** | 40 gateway tests | 678 |
 | **test_cns_connector.py** | 165 CNS connector test cases (most skip when CNS is not installed) | 514 |
 | **test_policy_seam.py** | 8 seam tests | 210 |
 | **test_hardening.py** | 9 hardening tests (auth/persistence/composition/hot-reload) | 204 |
@@ -169,6 +169,8 @@ Line counts as of 2026-12-02 (`wc -l` at commit `5830f94`); test counts are case
 | **test_backpressure_attestation.py** | 5 backpressure tests (not in the CI test list) | 39 |
 
 **`ure_engine.py` input.** The engine assumes finite numbers and does not check its input. A NaN signal clamps to the ceiling, so it reads as high pressure, not calm; a `None` signal raises `TypeError`; and an empty map reads every signal at its default, so `{}` classifies as NOMINAL. Its only caller is the gateway (`gsa_gateway.py:66`, `:736`, `:828`), which always supplies finite values: seven computed keys (`:819-827`), with the rates divided by `len(self._recent) or 1` (`:814`), and `risk_score` from the policy's `InputVerdict`, which refuses a score outside [0, 1], NaN included (`policy_api.py:49-51`). A new caller must supply finite values itself.
+
+**Health during an upstream outage.** A breaker that is not CLOSED counts as full failure pressure, so health never reads NEUTRAL while it is OPEN or HALF_OPEN. Until 2026-12-28 it counted as half, and a total outage read NOMINAL: 300 of 300 requests in one run (EXECUTED), because an open breaker makes no calls and so leaves no retries or slow responses to measure. Still not covered: failures that do not open the breaker. It needs `GSA_CB_FAILURE_THRESHOLD` failures in a row (default 5), so the failures before it opens read NOMINAL, and with the breaker held closed, 70% of calls failing never read worse than NOMINAL or RECOVERING (EXECUTED 2026-12-28).
 
 ---
 
@@ -201,8 +203,8 @@ See `PRODUCTION_READINESS.md` for the full scorecard and roadmap.
 
 ```bash
 python3 -m pytest -q
-# 131 passed, 1 skipped on 2026-12-09 (the skip is the CNS connector test; CNS was not installed); 296 passed with CNS v4.4.0 installed
-# The older three-file command, `pytest -q test_gsa_gateway.py test_policy_seam.py test_hardening.py`, runs 51 of them.
+# 133 passed, 1 skipped on 2026-12-28 (the skip is the CNS connector test; CNS was not installed); 298 passed with CNS v4.5.1 installed
+# The older three-file command, `pytest -q test_gsa_gateway.py test_policy_seam.py test_hardening.py`, runs 53 of them.
 ```
 
 `requirements.txt` has no test tools. CI installs `pytest` and `ruff` beside it (`pip install -r requirements.txt` then `pip install pytest ruff==0.17.7`); the CNS job adds `pip install -r requirements-cns.txt`. Dependency versions are lower bounds (`>=`), not pins; only the optional CNS dependency (tag `v4.5.1`) and the CI lint tool (`ruff==0.17.7`) are pinned.

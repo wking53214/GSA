@@ -53,6 +53,7 @@ docker compose up --build
 ### Circuit breaker OPEN (`gsa_circuit_state == 2`)
 - Meaning: the upstream model endpoint has failed `GSA_CB_FAILURE_THRESHOLD` times;
   the gateway is fast-failing with 503 to protect itself.
+- Health reads STRESSED for as long as the breaker is not CLOSED, and clears once the upstream answers.
 - Check upstream model health/latency first. The breaker auto-trials recovery after
   `GSA_CB_RECOVERY_TIMEOUT_S`. If upstream is healthy and it still trips, raise the
   threshold/timeout via env and roll the deployment.

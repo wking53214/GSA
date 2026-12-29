@@ -21,6 +21,7 @@ from policy_api import (
     InputCase, OutputCase, validate_policy,
 )
 from example_policies import BaselinePolicy, FinancialPIIPolicy, HouseStylePolicy, PermissivePolicy, StrictDenyPolicy
+from ure_engine import GatewayHealthEngine
 
 
 def run(coro):
@@ -395,6 +396,52 @@ def test_upstream_error_degrades_to_502():
         finally:
             await g.stop()
     run(_t())
+
+
+def test_total_upstream_outage_is_never_reported_as_normal():
+    """Once the breaker opens there are no retries or slow responses to measure, so a full outage read NOMINAL."""
+    async def _t():
+        down = False
+
+        async def upstream(prompt):
+            if down:
+                raise ValueError("upstream down")
+            return await mock_inference_gateway(prompt)
+
+        async def ask():
+            return await g.process("Generate a compliant status report metrics profile.")
+
+        g = Gateway(upstream)
+        await g.start()
+        try:
+            for _ in range(20):
+                b = await ask()
+            assert b.health["status"] == "NEUTRAL"
+
+            down = True
+            for _ in range(g.breaker.failure_threshold):
+                await ask()
+            during = [await ask() for _ in range(150)]
+            assert {b.outcome.status for b in during} == {503}
+            assert "NEUTRAL" not in {b.health["status"] for b in during}
+
+            down = False
+            g.breaker.recovery_timeout_s = 0.0          # skip the cooldown; the next call is the trial
+            for _ in range(5):
+                b = await ask()
+            assert b.outcome.status == 200 and g.breaker.state == "CLOSED"
+            assert b.health["status"] == "NEUTRAL"      # and the warning clears once the upstream answers
+        finally:
+            await g.stop()
+    run(_t())
+
+
+def test_open_or_half_open_breaker_is_never_neutral_whatever_else_is_calm():
+    for state in ("OPEN", "HALF_OPEN"):
+        engine = GatewayHealthEngine()
+        for _ in range(5):
+            result = engine.classify({"circuit_state": state})
+            assert result.status == "RISK_INCREASING", state
 
 
 # ---------------------------------------------------------------------------
