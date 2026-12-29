@@ -204,7 +204,7 @@ See `PRODUCTION_READINESS.md` for the full scorecard and roadmap.
 ```bash
 python3 -m pytest -q
 # 133 passed, 1 skipped on 2026-12-28 (the skip is the CNS connector test; CNS was not installed); 298 passed with CNS v4.5.1 installed
-# The older three-file command, `pytest -q test_gsa_gateway.py test_policy_seam.py test_hardening.py`, runs 53 of them.
+# The older three-file command, `pytest -q test_gsa_gateway.py test_policy_seam.py test_hardening.py`, runs 57 of them.
 ```
 
 `requirements.txt` has no test tools. CI installs `pytest` and `ruff` beside it (`pip install -r requirements.txt` then `pip install pytest ruff==0.17.7`); the CNS job adds `pip install -r requirements-cns.txt`. Dependency versions are lower bounds (`>=`), not pins; only the optional CNS dependency (tag `v4.5.1`) and the CI lint tool (`ruff==0.17.7`) are pinned.
