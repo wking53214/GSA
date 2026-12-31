@@ -19,7 +19,7 @@ kubectl apply -f k8s/namespace.yaml
 Generate the required secrets and store them in your secret manager:
 
 ```bash
-# Generate HMAC key for attestation
+# Generate HMAC key for attestation. First install only: a new key cannot verify records signed with the old one
 export GSA_SECRET_KEY=$(openssl rand -hex 32)
 
 # Use your RS256 public key (JWT validation)
@@ -285,4 +285,4 @@ Once deployed, verify:
 - [ ] Health remains nominal
 - [ ] FDR stays below 0.10
 
-When all checks pass, the k8s deployment is validated and the scorecard can be updated from 8.17 to 8.27 (+0.1 for manifests, +0.05 for Grafana).
+When all checks pass, record what was tested and on what kind of cluster in `K8S_VALIDATION_REPORT.md`. These checks alone do not change the 8.17/10 score.

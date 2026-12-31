@@ -7,7 +7,7 @@
 Run on kind with Kubernetes 1.34, Prometheus 3.5.0 and Grafana 12.1.0, following `K8S_DEPLOYMENT.md`:
 
 - The gateway, Prometheus and Grafana rolled out, and the checks in `k8s/4-validate.sh` passed
-- The Prometheus target was up and all 4 alert rules loaded
+- The Prometheus target was up and all 4 alert rules that existed then loaded
 - All 12 dashboard panels returned data
 - 50 of 50 load test requests returned 200. This is a smoke test, not a capacity test
 
@@ -79,12 +79,13 @@ sustained load, pod or node failure, and other storage classes.
   - Interval: 15s
   - Metrics path: /metrics (12 metrics exported)
 
-✓ **Alert Rules** (4 defined in prometheus-configmap.yaml)
+✓ **Alert Rules** (5 defined in prometheus-configmap.yaml)
   - GSACircuitOpen (threshold: 2 for 30s)
+  - GSAUpstreamFailures (over 20% of upstream calls failing for 5m; added 2026-12-29, after the test cluster run)
   - GSAHealthRegressive (threshold: 0.8 for 1m)
   - GSAFDRDrift (threshold: 0.10 for 2m)
   - GSARateLimitingActive (rate > 0 for 5m)
-  - `alerts.yml` (used by docker-compose) defines its own four rules with different durations, and names the rate-limit alert GSARateLimitingHot (rate > 5 for 5m)
+  - `alerts.yml` (used by docker-compose) defines its own five rules, some with different durations, and names the rate-limit alert GSARateLimitingHot (rate > 5 for 5m)
 
 ✓ **Grafana Dashboard**
   - Panels: 16 (4 row headers + 12 metric panels)
@@ -182,9 +183,5 @@ curl http://localhost:8000/metrics | grep gsa_requests_total
 
 ## Scorecard Impact
 
-✓ **Manifests Validated** (+0.1) — When applied and verified against live cluster
-✓ **Grafana Validated** (+0.05) — When dashboard displays all metrics with correct thresholds
-
 **Current Score:** 8.17/10 (left unchanged after the test-cluster run, which does not show production readiness; self-assigned, see README "Production Readiness")
-**Post-Validation Score:** 8.27/10 (manifests + dashboard validated)
 **Path to 8.5:** Implement shared cross-replica state backend (+0.2)
